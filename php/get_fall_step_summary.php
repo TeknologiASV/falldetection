@@ -1,7 +1,7 @@
 <?php
+require_once "auth.php";
+auth_require_login(true);
 require_once "db_connect.php";
-
-session_start();
 
 if(isset($_POST['startDate'], $_POST['endDate'])){
     $startDate = filter_input(INPUT_POST, 'startDate', FILTER_SANITIZE_STRING);

@@ -1,0 +1,9 @@
+# Deployment secrets and local database settings
+.env
+.env.*
+!.env.example
+/config/database.local.php
+
+# Local runtime output
+*.log
+php_error.log

@@ -1,14 +1,9 @@
 <?php
+require_once 'php/auth.php';
+auth_require_login();
 require_once 'php/db_connect.php';
 
-session_start();
-
-if(!isset($_SESSION['userID'])){
-    echo '<script type="text/javascript">';
-    echo 'window.location.href = "login.html";</script>';
-}
-else{
-    $id = $_SESSION['userID'];
+$id = $_SESSION['userID'];
     $stmt = $db->prepare("SELECT * from users where id = ?");
 	$stmt->bind_param('s', $id);
 	$stmt->execute();
@@ -19,7 +14,6 @@ else{
 	if(($row = $result->fetch_assoc()) !== null){
         $fullName = $row['name'];
         $userName = $row['username'];
-    }
 }
 ?>
 
@@ -37,14 +31,15 @@ else{
 	<div class="card">
 		<form role="form" id="profileForm" novalidate="novalidate">
 			<div class="card-body">
+				<input type="hidden" name="csrf_token" value="<?=auth_escape(auth_csrf_token())?>">
 				<div class="form-group">
 					<label for="name">Full Name *</label>
-					<input type="text" class="form-control" id="userName" name="userName" value="<?=$fullName ?>" placeholder="Enter Full Name" required="">
+					<input type="text" class="form-control" id="userName" name="userName" value="<?=auth_escape($fullName) ?>" placeholder="Enter Full Name" required="">
 				</div>
 				
 				<div class="form-group">
 					<label for="name">Username *</label>
-					<input type="text" class="form-control" id="userEmail" name="userEmail" value="<?=$userName ?>" placeholder="Enter Username" readonly="">
+					<input type="text" class="form-control" id="userEmail" name="userEmail" value="<?=auth_escape($userName) ?>" placeholder="Enter Username" readonly="">
 				</div>
 			</div>
 			

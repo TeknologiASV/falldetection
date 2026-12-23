@@ -102,7 +102,7 @@
     Plotly.newPlot( TESTER, data2, layout );
   
     setInterval(function () {
-      $.post('php/getjonkerdaily.php', {exactStartDate: formatExact(new Date()), exactEndDate: formatExact(new Date())}, function(data){
+      $.post('php/get_daily_point_cloud.php', {exactStartDate: formatExact(new Date()), exactEndDate: formatExact(new Date())}, function(data){
         var obj = JSON.parse(data);
   
         if(obj.status === 'success'){
@@ -160,7 +160,7 @@
       });
     }, 1000);
     
-    $.post('php/getjonkerdaily.php', {exactStartDate: formatExact(new Date()), exactEndDate: formatExact(new Date())}, function(data){
+    $.post('php/get_daily_point_cloud.php', {exactStartDate: formatExact(new Date()), exactEndDate: formatExact(new Date())}, function(data){
       var obj = JSON.parse(data);
   
       if(obj.status === 'success'){

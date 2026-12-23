@@ -115,7 +115,7 @@ $(function () {
       tempStart = startFormatted;
       tempEnd = endFormatted;
       
-      $.post('php/getjonker.php', {startDate: startFormatted, endDate: endFormatted}, function(data){
+      $.post('php/get_fall_step_summary.php', {startDate: startFormatted, endDate: endFormatted}, function(data){
         var obj = JSON.parse(data);
 
         if(obj.status === 'success'){
@@ -193,7 +193,7 @@ $(function () {
     });
 
   setInterval(function () {
-    $.post('php/getjonker.php', {startDate: tempStart, endDate: tempEnd}, function(data){
+    $.post('php/get_fall_step_summary.php', {startDate: tempStart, endDate: tempEnd}, function(data){
       var obj = JSON.parse(data);
 
       if(obj.status === 'success'){
@@ -223,7 +223,7 @@ $(function () {
     });
   }, 1000);
   
-  $.post('php/getjonker.php', {startDate: tempStart, endDate: tempEnd}, function(data){
+  $.post('php/get_fall_step_summary.php', {startDate: tempStart, endDate: tempEnd}, function(data){
     var obj = JSON.parse(data);
 
     if(obj.status === 'success'){

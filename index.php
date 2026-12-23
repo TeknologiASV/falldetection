@@ -1,12 +1,7 @@
 <?php
-//require_once 'php/db_connect.php';
-
-/*session_start();
-
-if(!isset($_SESSION['userID'])){
-  echo '<script type="text/javascript">';
-  echo 'window.location.href = "login.html";</script>';
-}*/
+require_once 'php/auth.php';
+auth_require_login();
+$csrfToken = auth_csrf_token();
 ?>
 
 <!DOCTYPE html>
@@ -16,7 +11,7 @@ if(!isset($_SESSION['userID'])){
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fall Detection | Dashboard</title>
 
-  <!--link rel="icon" href="images/logo.png" type="image"-->
+  <link rel="icon" href="images/logo.png" type="image">
   <!-- Google Font: Source Sans Pro -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700&display=fallback">
   <!-- Font Awesome Icons -->
@@ -30,6 +25,7 @@ if(!isset($_SESSION['userID'])){
   <link rel="stylesheet" href="plugins/tempusdominus-bootstrap-4/css/tempusdominus-bootstrap-4.min.css">
   <!-- Toastr -->
   <link rel="stylesheet" href="plugins/toastr/toastr.min.css">
+  <link rel="stylesheet" href="plugins/datatables-bs4/css/dataTables.bootstrap4.min.css">
   <script src="https://cdn.plot.ly/plotly-2.18.0.min.js"></script>
 </head>
 <!--
@@ -75,6 +71,12 @@ if(!isset($_SESSION['userID'])){
           <!-- Add icons to the links using the .nav-icon class
                with font-awesome or any other icon font library -->
           <li class="nav-item">
+            <a href="#dashboard" data-file="php/dashboard.php" class="nav-link link" style="color: black;">
+              <i class="nav-icon fas fa-th-large"></i>
+              <p>Dashboard</p>
+            </a>
+          </li>
+          <li class="nav-item">
             <a href="#home" data-file="home.html" class="nav-link link" style="color: black;">
               <i class="nav-icon fas fa-road"></i>
               <p>Fall Detection</p>
@@ -86,6 +88,28 @@ if(!isset($_SESSION['userID'])){
               <p>Visualisation</p>
             </a>
           </li>
+          <?php if (isset($_SESSION['role']) && in_array($_SESSION['role'], array('sadmin', 'admin'), true)): ?>
+          <li class="nav-item">
+            <a href="#users" data-file="user_management.php" class="nav-link link" style="color: black;">
+              <i class="nav-icon fas fa-users"></i>
+              <p>User Management</p>
+            </a>
+          </li>
+          <?php endif; ?>
+          <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'sadmin'): ?>
+          <li class="nav-item">
+            <a href="#rooms" data-file="room_management.php" class="nav-link link" style="color: black;">
+              <i class="nav-icon fas fa-door-open"></i>
+              <p>Room Management</p>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="#sensors" data-file="sensor_management.php" class="nav-link link" style="color: black;">
+              <i class="nav-icon fas fa-broadcast-tower"></i>
+              <p>Sensor Management</p>
+            </a>
+          </li>
+          <?php endif; ?>
           <li class="nav-item has-treeview">
             <a href="#" class="nav-link" style="color: black;">
               <i class="nav-icon fas fa-cogs"></i>
@@ -109,10 +133,13 @@ if(!isset($_SESSION['userID'])){
             </ul>
           </li>
           <li class="nav-item">
-            <a href="php/logout.php" class="nav-link link" style="color: black;">
-              <i class="nav-icon fas fa-sign-out-alt"></i>
-              <p>Logout</p>
-            </a>
+            <form action="php/logout.php" method="post">
+              <input type="hidden" name="csrf_token" value="<?=auth_escape($csrfToken)?>">
+              <button type="submit" class="nav-link border-0 bg-transparent w-100 text-left" style="color: black;">
+                <i class="nav-icon fas fa-sign-out-alt"></i>
+                <span>Logout</span>
+              </button>
+            </form>
           </li>
         </ul>
       </nav>
@@ -143,6 +170,9 @@ if(!isset($_SESSION['userID'])){
 
 <!-- jQuery -->
 <script src="plugins/jquery/jquery.min.js"></script>
+<script src="plugins/jquery-validation/jquery.validate.min.js"></script>
+<script src="plugins/datatables/jquery.dataTables.min.js"></script>
+<script src="plugins/datatables-bs4/js/dataTables.bootstrap4.min.js"></script>
 <!-- Bootstrap -->
 <script src="plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
 <!-- AdminLTE -->
@@ -163,6 +193,10 @@ if(!isset($_SESSION['userID'])){
 <script src="dist/js/pages/dashboard3.js"></script>
 <script>
 $(function () {
+  $.ajaxSetup({
+    headers: { 'X-CSRF-Token': <?=json_encode($csrfToken)?> }
+  });
+
   toastr.options = {
     "closeButton": false,
     "debug": false,
@@ -193,6 +227,18 @@ $(function () {
       });
   });
 
+  $('#mainContents').on('click', '.room-card-link', function(event){
+      event.preventDefault();
+      $('#spinnerLoading').show();
+      $.get($(this).attr('data-file'), function(data){
+          $('#mainContents').html(data);
+          $('#spinnerLoading').hide();
+      }).fail(function(){
+          $('#spinnerLoading').hide();
+          toastr["error"]("Unable to load room details", "Failed:");
+      });
+  });
+
   $('#goToProfile').on('click', function(){
       $('#spinnerLoading').show();
       var files = $(this).attr('data-file');
@@ -205,7 +251,7 @@ $(function () {
       });
   });
   
-  $("a[href='#home']").click();
+  $("a[href='#dashboard']").click();
 });
 
 function addData(chart, label, data) {

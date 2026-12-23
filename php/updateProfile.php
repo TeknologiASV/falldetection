@@ -1,55 +1,49 @@
 <?php
+require_once 'auth.php';
+auth_require_login(true);
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    header('Allow: POST');
+    exit;
+}
+auth_require_csrf();
+
 require_once 'db_connect.php';
 
-session_start();
-
-if(!isset($_SESSION['userID'])){
-	echo '<script type="text/javascript">location.href = "../login.html";</script>'; 
-} else{
-	$id = $_SESSION['userID'];
+if (!isset($_POST['userName'], $_POST['userEmail'])) {
+    http_response_code(400);
+    echo json_encode(array('status' => 'failed', 'message' => 'Please fill in all fields'));
+    exit;
 }
 
-if(isset($_POST['userName'], $_POST['userEmail'])){
-	$name = filter_input(INPUT_POST, 'userName', FILTER_SANITIZE_STRING);
-	$username = filter_input(INPUT_POST, 'userEmail', FILTER_SANITIZE_STRING);
-	
-	if ($stmt2 = $db->prepare("UPDATE users SET name=?, username=? WHERE id=?")) {
-		$stmt2->bind_param('sss', $name, $username, $id);
-		
-		if($stmt2->execute()){
-			$stmt2->close();
-			$db->close();
-			
-			echo json_encode(
-				array(
-					"status"=> "success", 
-					"message"=> "Your Name / Username is updated successfully!" 
-				)
-			);
-		} else{
-			echo json_encode(
-				array(
-					"status"=> "failed", 
-					"message"=> $stmt->error
-				)
-			);
-		}
-	} 
-	else{
-		echo json_encode(
-			array(
-				"status"=> "failed", 
-				"message"=> "Something went wrong!"
-			)
-		);
-	}
-} 
-else{
-	echo json_encode(
-        array(
-            "status"=> "failed", 
-            "message"=> "Please fill in all fields"
-        )
-    ); 
+$name = trim((string)$_POST['userName']);
+$username = trim((string)$_POST['userEmail']);
+$id = (int)$_SESSION['userID'];
+
+if ($name === '' || $username === '' || strlen($name) > 255 || strlen($username) > 255) {
+    http_response_code(400);
+    echo json_encode(array('status' => 'failed', 'message' => 'Please provide a valid name and username'));
+    exit;
 }
+
+$stmt = $db->prepare('UPDATE users SET name = ?, username = ? WHERE id = ?');
+if (!$stmt) {
+    error_log('Profile update statement could not be prepared.');
+    http_response_code(500);
+    echo json_encode(array('status' => 'failed', 'message' => 'Profile update failed'));
+    exit;
+}
+
+$stmt->bind_param('ssi', $name, $username, $id);
+if ($stmt->execute()) {
+    $_SESSION['name'] = $name;
+    echo json_encode(array('status' => 'success', 'message' => 'Your name and username were updated successfully.'));
+} else {
+    error_log('Profile update query failed.');
+    http_response_code(400);
+    echo json_encode(array('status' => 'failed', 'message' => 'Profile update failed. Username may already be in use.'));
+}
+$stmt->close();
+$db->close();
 ?>
