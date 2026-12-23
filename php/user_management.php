@@ -37,7 +37,7 @@ if ($action === 'create' || $action === 'save') {
     $password = isset($_POST['password']) ? (string)$_POST['password'] : '';
     if ($name === '' || $username === '' || strlen($name) > 255 || strlen($username) > 255 || !in_array($role, array('sadmin','admin','user'), true)) user_api_reply('failed', 'Enter valid user details.', 400);
     if ($action === 'create') {
-        if (strlen($password) < 12) user_api_reply('failed', 'Password must contain at least 12 characters.', 400);
+        if (strlen($password) < 6) user_api_reply('failed', 'Password must contain at least 6 characters.', 400);
         $hash = auth_password_hash($password); $salt = bin2hex(random_bytes(32));
         $stmt = $db->prepare('INSERT INTO users (name,username,password,salt,role,is_active) VALUES (?,?,?,?,?,1)');
         $stmt->bind_param('sssss', $name, $username, $hash, $salt, $role);
@@ -48,7 +48,7 @@ if ($action === 'create' || $action === 'save') {
     $stmt = $db->prepare('UPDATE users SET name=?,username=?,role=? WHERE id=?'); $stmt->bind_param('sssi', $name, $username, $role, $id);
     if (!$stmt->execute()) user_api_reply('failed', 'Could not save user. Username may already exist.', 400);
     if ($password !== '') {
-        if (strlen($password) < 12) user_api_reply('failed', 'Password must contain at least 12 characters.', 400);
+        if (strlen($password) < 6) user_api_reply('failed', 'Password must contain at least 6 characters.', 400);
         $hash = auth_password_hash($password); $pw = $db->prepare('UPDATE users SET password=? WHERE id=?'); $pw->bind_param('si', $hash, $id); $pw->execute();
     }
     user_api_reply('success', 'User saved.', 200);

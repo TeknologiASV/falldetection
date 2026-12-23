@@ -22,9 +22,9 @@ $newPassword = (string)$_POST['newPassword'];
 $confirmPassword = (string)$_POST['confirmPassword'];
 $id = (int)$_SESSION['userID'];
 
-if ($newPassword !== $confirmPassword || strlen($newPassword) < 12) {
+if ($newPassword !== $confirmPassword || strlen($newPassword) < 6) {
     http_response_code(400);
-    echo json_encode(array('status' => 'failed', 'message' => 'New password and confirmation must match and contain at least 12 characters.'));
+    echo json_encode(array('status' => 'failed', 'message' => 'New password and confirmation must match and contain at least 6 characters.'));
     exit;
 }
 

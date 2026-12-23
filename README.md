@@ -8,6 +8,7 @@ A PHP and MariaDB/MySQL web application for viewing fall-detection data and sens
 - Fall and step analytics for selected date ranges.
 - Point-cloud visualization using sensor coordinates.
 - PHP endpoints for authentication, profile updates, analytics, and point-cloud data.
+- `trigger_alarm.php` accepts an existing `fall_alarms.event_uuid` and manages processing status in PHP.
 
 The MVP uses `sadmin`, `admin`, and `user` roles. Only SAdmin/Admin see User Management; only SAdmin sees Room and Sensor Management.
 
@@ -26,7 +27,7 @@ The dashboard frontend and plugins are included in the repository. The `Dockerfi
 1. Place the repository in your Apache document root, such as `htdocs/falldetection`, and start Apache and MySQL/MariaDB.
 2. Create a database and import [`database/u782565293_fall_detection.sql`](database/u782565293_fall_detection.sql). This dump contains device and monitoring tables, but not the `users` table required by the login and profile code.
 3. Use [`database/users.sql`](database/users.sql) as the users schema reference. Keep an existing users table and confirm its columns before running the MVP migration.
-4. Copy [`db_config.php.example`](db_config.php.example) to the directory beside your web root, rename it to `db_config.php`, and fill in your database settings. Keep the real config file outside the public web root. Never commit populated credentials.
+4. Copy [`db_config.php.example`](db_config.php.example) to the directory beside your web root, rename it to `db_config.php`, and fill in your database settings. The application reads database settings only from this file. Keep it outside the public web root and never commit populated credentials.
 5. For a fresh database, create the `users` table from [`database/users.sql`](database/users.sql). Keep the existing user table on an existing installation.
 6. Import [`database/mvp_migration.sql`](database/mvp_migration.sql) after reviewing its role mapping and confirming the existing `users` columns.
 7. Sign in as `sadmin` and change the generated initial password after first login.
@@ -45,6 +46,12 @@ The supplied SQL dump defines these monitoring tables:
 
 The dump does not contain `users`, role or permission tables, or building/room structures. It may also differ from the live database. Compare it with the target schema before applying changes; preserve existing device records and historical sensor data.
 
+## Fall alarm endpoint
+
+`POST /trigger_alarm.php` accepts JSON with an existing UUID, for example `{"event_uuid":"8c6dc8bc-5fc5-4c79-a31c-4f817e59dd46"}`. It does not create alarm records or generate UUIDs. PHP locks the matching record, increments `attempt_count`, and updates `status`, `last_error`, and `processed_at`. Already-sent events are returned without another attempt; failed events are terminal and are not retried by duplicate requests.
+
+The repository currently has no notification provider integration. Therefore, a pending event is marked `failed` with a missing-provider reason; the endpoint never claims it was sent. Connect the existing notification provider before using this endpoint for live notifications. See the [fall alarm API guide](docs/FALL_ALARM_API.md) for curl examples and response details.
+
 ## Security and deployment status
 
 The MVP adds user administration, buildings/floors/rooms, device assignment history, and a room dashboard. `database/mvp_migration.sql` supplies the required tables and active flags for the management pages. Delete actions use the `is_active` flag; records are retained. The migration has not been run here because the local MySQL socket is unavailable. The previously source-embedded database credential must be rotated with the provider; changing PHP alone does not invalidate it. Use HTTPS in production. The application supports PHP 7.2 or newer; SameSite session-cookie protection is enabled on PHP 7.3 or newer.
@@ -61,5 +68,7 @@ The MVP adds user administration, buildings/floors/rooms, device assignment hist
 - [Migration guide](docs/MIGRATION_GUIDE.md) — configuration and planned migration prerequisites.
 - [MVP implementation report](docs/MVP_IMPLEMENTATION_REPORT.md) — implemented MVP scope and outstanding issues.
 - [MVP test report](docs/MVP_TEST_REPORT.md) — checks and database-dependent work not yet verified.
+- [Fall alarm API guide](docs/FALL_ALARM_API.md) — endpoint contract, curl examples, and notification-provider status.
+- [Fall alarm implementation report](docs/FALL_ALARM_IMPLEMENTATION_REPORT.md) — processing flow and verification limits.
 
 Other pages under `docs/` are AdminLTE template reference documentation.
