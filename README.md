@@ -26,7 +26,7 @@ The dashboard frontend and plugins are included in the repository. The `Dockerfi
 1. Place the repository in your Apache document root, such as `htdocs/falldetection`, and start Apache and MySQL/MariaDB.
 2. Create a database and import [`database/u782565293_fall_detection.sql`](database/u782565293_fall_detection.sql). This dump contains device and monitoring tables, but not the `users` table required by the login and profile code.
 3. Use [`database/users.sql`](database/users.sql) as the users schema reference. Keep an existing users table and confirm its columns before running the MVP migration.
-4. Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` in the PHP/Apache deployment environment. `.env.example` documents the required keys but the application does not load `.env` files from the web root. Never commit populated credentials.
+4. On Hostinger, copy [`db_config.php.example`](db_config.php.example) to the directory beside `public_html`, rename it to `db_config.php`, and fill in your Hostinger database settings. Keep the real file outside the public web root. For local XAMPP use, copy `.env.example` to `.env`. Process environment values take priority over both files. Never commit populated credentials.
 5. For a fresh database, create the `users` table from [`database/users.sql`](database/users.sql). Keep the existing user table on an existing installation.
 6. Import [`database/mvp_migration.sql`](database/mvp_migration.sql) after reviewing its role mapping and confirming the existing `users` columns.
 7. Sign in as `sadmin` and change the generated initial password after first login.
