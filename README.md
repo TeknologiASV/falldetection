@@ -6,7 +6,7 @@ A PHP and MariaDB/MySQL web application for viewing fall-detection data and sens
 
 - Sign-in, profile, and password-change pages.
 - Fall and step analytics for selected date ranges.
-- Point-cloud visualization using sensor coordinates.
+- Point-cloud visualization and replay by sensor and date/time range.
 - PHP endpoints for authentication, profile updates, analytics, and point-cloud data.
 - `trigger_alarm.php` accepts an existing `fall_alarms.event_uuid` and manages processing status in PHP.
 

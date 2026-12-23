@@ -1,220 +1,178 @@
-<div class="content-header">
+<section class="content-header">
+  <div class="container-fluid"><h1 class="m-0">Point Cloud Replay</h1></div>
+</section>
+<section class="content">
   <div class="container-fluid">
-    <div class="row mb-2">
-      <div class="col-sm-6">
-        <h1 class="m-0">Dashboard</h1>
-      </div><!-- /.col -->
-      <div class="col-sm-6">
-        <ol class="breadcrumb float-sm-right">
-          <li class="breadcrumb-item"><a href="#">Home</a></li>
-          <li class="breadcrumb-item active">Pasar</li>
-        </ol>
-      </div><!-- /.col -->
-    </div><!-- /.row -->
-  </div><!-- /.container-fluid -->
-</div>
-<!-- /.content-header -->
-
-<!-- Main content -->
-<div class="content">
-  <div class="container-fluid">
-    <div class="row">
-      <div class="col-12">
-        <div class="card">
-          <div class="card-body">
-            <div id="tester" style="width:100%;height:auto"></div>
+    <div class="card">
+      <div class="card-body">
+        <div class="form-row align-items-end">
+          <div class="form-group col-md-3">
+            <label for="replaySensor">Sensor</label>
+            <select class="form-control" id="replaySensor" required><option value="">Loading sensors…</option></select>
+          </div>
+          <div class="form-group col-md-3">
+            <label for="replayStart">Start date/time</label>
+            <input class="form-control" type="datetime-local" step="1" id="replayStart" required>
+          </div>
+          <div class="form-group col-md-3">
+            <label for="replayEnd">End date/time</label>
+            <input class="form-control" type="datetime-local" step="1" id="replayEnd" required>
+          </div>
+          <div class="form-group col-md-3">
+            <button class="btn btn-primary btn-block" type="button" id="loadReplay"><i class="fas fa-search"></i> Load samples</button>
           </div>
         </div>
+        <div class="form-row align-items-center">
+          <div class="col-auto mb-2">
+            <button type="button" class="btn btn-success" id="playReplay" disabled><i class="fas fa-play"></i> Play</button>
+            <button type="button" class="btn btn-secondary" id="pauseReplay" disabled><i class="fas fa-pause"></i> Pause</button>
+            <button type="button" class="btn btn-outline-secondary" id="resetReplay" disabled><i class="fas fa-stop"></i> Reset</button>
+          </div>
+          <div class="form-group col-sm-3 col-md-2 mb-2">
+            <label class="sr-only" for="replaySpeed">Playback speed</label>
+            <select class="form-control" id="replaySpeed" aria-label="Playback speed">
+              <option value="1">1× speed</option><option value="5">5× speed</option><option value="10" selected>10× speed</option><option value="30">30× speed</option>
+            </select>
+          </div>
+          <div class="col mb-2">
+            <input class="custom-range" type="range" id="replayPosition" min="0" max="0" value="0" disabled aria-label="Replay position">
+          </div>
+          <div class="col-auto mb-2"><span id="replayTime" class="text-muted">No samples loaded</span></div>
+        </div>
+        <div class="text-muted small mb-2" id="replayStatus">Choose a sensor and date/time range, then load samples.</div>
       </div>
     </div>
-    <!-- /.row -->
+    <div class="card"><div class="card-body"><div id="tester" style="width:100%;height:620px"></div></div></div>
   </div>
-  <!-- /.container-fluid -->
-</div>
-<!-- /.content -->
+</section>
 
 <script>
-  $(function () {
-    var data2 = [{
-        x: [-5],
-        y: [0],
-        z: [0],
-        mode: 'markers',
-        type: 'scatter3d',
-        marker: {
-          color: 'rgb(255,0,0)',
-          size: 5
-        }
-    },{
-        alphahull: 7,
-        opacity: 0.1,
-        type: 'mesh3d',
-        x: [-5],
-        y: [0],
-        z: [0]
-    }];
-  
-    var layout = {
-          autosize: true,
-          scene: {
-              aspectratio: {
-                  x: 1,
-                  y: 1,
-                  z: 1
-              },
-              camera: {
-                  center: {
-                      x: 0,
-                      y: 0,
-                      z: 0
-                  },
-                  eye: {
-                      x: 1.25,
-                      y: 1.25,
-                      z: 1.25
-                  },
-                  up: {
-                      x: 0,
-                      y: 0,
-                      z: 1
-                  }
-              },
-              xaxis: {
-                  type: 'linear',
-                  range: [-4, 4],
-                  zeroline: false
-              },
-              yaxis: {
-                  type: 'linear',
-                  range: [-1, 5],
-                  zeroline: false
-              },
-              zaxis: {
-                  type: 'linear',
-                  range: [-1, 3],
-                  zeroline: false
-              }
-          },
-          title: 'Point Clouds'
-      };
-  
-    TESTER = document.getElementById('tester');
-    Plotly.newPlot( TESTER, data2, layout );
-  
-    setInterval(function () {
-      $.post('php/get_daily_point_cloud.php', {exactStartDate: formatExact(new Date()), exactEndDate: formatExact(new Date())}, function(data){
-        var obj = JSON.parse(data);
-  
-        if(obj.status === 'success'){
-          if(obj.message.length > 0){
-              var data3 = [{
-                  x: obj.message[0].x,
-                  y: obj.message[0].y,
-                  z: obj.message[0].z,
-                  mode: 'markers',
-                  type: 'scatter3d',
-                  marker: {
-                    color: 'rgb(255,0,0)',
-                    size: 10
-                  }
-              },{
-                  alphahull: 7,
-                  opacity: 0.1,
-                  type: 'mesh3d',
-                  x: obj.message[0].x,
-                  y: obj.message[0].y,
-                  z: obj.message[0].z
-              }];
-      
-              Plotly.newPlot(document.getElementById('tester'), data3, layout );
-          }
-          else{
-              var data3 = [{
-                  x: [-5],
-                  y: [0],
-                  z: [0],
-                  mode: 'markers',
-                  type: 'scatter3d',
-                  marker: {
-                    color: 'rgb(255,0,0)',
-                    size: 10
-                  }
-              },{
-                  alphahull: 7,
-                  opacity: 0.1,
-                  type: 'mesh3d',
-                  x: [-5],
-                  y: [0],
-                  z: [0]
-              }];
-      
-              Plotly.newPlot(document.getElementById('tester'), data3, layout );  
-          }
-        }
-        else if(obj.status === 'failed'){
-          toastr["error"](obj.message, "Failed:");
-        }
-        else{
-          toastr["error"]("Something wrong when geting data", "Failed:");
-        }
-      });
-    }, 1000);
-    
-    $.post('php/get_daily_point_cloud.php', {exactStartDate: formatExact(new Date()), exactEndDate: formatExact(new Date())}, function(data){
-      var obj = JSON.parse(data);
-  
-      if(obj.status === 'success'){
-        if(obj.message.length > 0){
-          var data3 = [{
-              x: obj.message[0].x,
-              y: obj.message[0].y,
-              z: obj.message[0].z,
-              mode: 'markers',
-              type: 'scatter3d',
-              marker: {
-                color: 'rgb(255,0,0)',
-                size: 10
-              }
-          },{
-              alphahull: 7,
-              opacity: 0.1,
-              type: 'mesh3d',
-              x: obj.message[0].x,
-              y: obj.message[0].y,
-              z: obj.message[0].z
-          }];
-  
-          Plotly.newPlot(document.getElementById('tester'), data3, layout );
-        }
-        else{
-          var data3 = [{
-              x: [-5],
-              y: [0],
-              z: [0],
-              mode: 'markers',
-              type: 'scatter3d',
-              marker: {
-                color: 'rgb(255,0,0)',
-                size: 10
-              }
-          },{
-              alphahull: 7,
-              opacity: 0.1,
-              type: 'mesh3d',
-              x: [-5],
-              y: [0],
-              z: [0]
-          }];
-  
-          Plotly.newPlot(document.getElementById('tester'), data3, layout );  
-        }
-      }
-      else if(obj.status === 'failed'){
-        toastr["error"](obj.message, "Failed:");
-      }
-      else{
-        toastr["error"]("Something wrong when geting data", "Failed:");
-      }
+(function () {
+  var plot = document.getElementById('tester');
+  var frames = [];
+  var frameIndex = 0;
+  var replayTimer = null;
+  var layout = {
+    title: 'Point Cloud Replay',
+    autosize: true,
+    margin: {l: 0, r: 0, b: 0, t: 45},
+    scene: {
+      aspectmode: 'data',
+      xaxis: {title: 'X', zeroline: false},
+      yaxis: {title: 'Y', zeroline: false},
+      zaxis: {title: 'Z', zeroline: false},
+      camera: {eye: {x: 1.4, y: 1.4, z: 1.2}}
+    }
+  };
+  var trace = {x: [], y: [], z: [], mode: 'markers', type: 'scatter3d', marker: {color: 'rgb(255,0,0)', size: 4}};
+
+  function localDateTime(date) {
+    function pad(value) { return value < 10 ? '0' + value : String(value); }
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':00';
+  }
+  function sqlDateTime(value) { return value.replace('T', ' '); }
+  function pause() {
+    if (replayTimer !== null) window.clearTimeout(replayTimer);
+    replayTimer = null;
+    $('#playReplay').prop('disabled', frames.length === 0);
+    $('#pauseReplay').prop('disabled', true);
+  }
+  function renderThrough(index) {
+    var shown = frames.slice(0, Math.max(0, index + 1));
+    Plotly.react(plot, [{
+      x: shown.map(function (frame) { return frame.x; }),
+      y: shown.map(function (frame) { return frame.y; }),
+      z: shown.map(function (frame) { return frame.z; }),
+      mode: 'markers', type: 'scatter3d',
+      marker: {color: 'rgb(255,0,0)', size: 4}
+    }], layout, {responsive: true});
+    $('#replayPosition').val(Math.max(0, index));
+    $('#replayTime').text(index >= 0 && frames[index] ? frames[index].timestamp : 'Ready');
+  }
+  function scheduleNext() {
+    if (frameIndex >= frames.length) { pause(); return; }
+    var frame = frames[frameIndex];
+    Plotly.extendTraces(plot, {x: [[frame.x]], y: [[frame.y]], z: [[frame.z]]}, [0]);
+    $('#replayPosition').val(frameIndex);
+    $('#replayTime').text(frame.timestamp);
+    frameIndex++;
+    if (frameIndex >= frames.length) { pause(); return; }
+    var currentTime = Date.parse(frames[frameIndex - 1].timestamp.replace(' ', 'T') + 'Z');
+    var nextTime = Date.parse(frames[frameIndex].timestamp.replace(' ', 'T') + 'Z');
+    var speed = Number($('#replaySpeed').val()) || 1;
+    var delay = Math.max(30, Math.min(3000, (nextTime - currentTime) / speed));
+    replayTimer = window.setTimeout(scheduleNext, isFinite(delay) ? delay : 100);
+  }
+
+  Plotly.newPlot(plot, [trace], layout, {responsive: true});
+  var now = new Date();
+  $('#replayEnd').val(localDateTime(now));
+  $('#replayStart').val(localDateTime(new Date(now.getTime() - 5 * 60 * 1000)));
+
+  $.getJSON('php/get_daily_point_cloud.php').done(function (response) {
+    var select = $('#replaySensor').empty().append('<option value="">Choose a sensor</option>');
+    $.each((response.data || []), function (_, sensor) {
+      select.append($('<option>').val(sensor.id).text(sensor.device_name));
+    });
+    if (!response.data || response.data.length === 0) {
+      $('#replayStatus').text('No active sensors have point-cloud samples.');
+    } else {
+      select.val(String(response.data[0].id));
+      $('#replayStatus').text('Select a time range and load the sensor samples to begin replay.');
+    }
+  }).fail(function () {
+    $('#replaySensor').html('<option value="">Unable to load sensors</option>');
+    $('#replayStatus').text('Could not load sensor list.');
+  });
+
+  $('#loadReplay').on('click', function () {
+    pause();
+    var start = $('#replayStart').val();
+    var end = $('#replayEnd').val();
+    var sensorId = $('#replaySensor').val();
+    if (!sensorId || !start || !end || start > end) {
+      toastr.error('Choose a sensor and a valid start and end date/time.', 'Failed:');
+      return;
+    }
+    $('#loadReplay').prop('disabled', true);
+    $('#replayStatus').text('Loading point-cloud samples…');
+    $.post('php/get_daily_point_cloud.php', {
+      sensorId: sensorId,
+      startDate: sqlDateTime(start),
+      endDate: sqlDateTime(end)
+    }, null, 'json').done(function (response) {
+      frames = response.data.frames || [];
+      frameIndex = 0;
+      $('#replayPosition').attr('max', Math.max(0, frames.length - 1)).prop('disabled', frames.length === 0).val(0);
+      $('#playReplay, #resetReplay').prop('disabled', frames.length === 0);
+      $('#pauseReplay').prop('disabled', true);
+      renderThrough(-1);
+      $('#replayStatus').text(frames.length ? frames.length + ' samples loaded. Press Play to replay.' : 'No samples found for this sensor and time range.');
+    }).fail(function (xhr) {
+      var response = xhr.responseJSON || {};
+      $('#replayStatus').text(response.message || 'Could not load point-cloud samples.');
+      toastr.error(response.message || 'Could not load point-cloud samples.', 'Failed:');
+    }).always(function () {
+      $('#loadReplay').prop('disabled', false);
     });
   });
-  </script>
+
+  $('#playReplay').on('click', function () {
+    if (!frames.length) return;
+    if (frameIndex >= frames.length) {
+      frameIndex = 0;
+      renderThrough(-1);
+    }
+    $('#playReplay').prop('disabled', true);
+    $('#pauseReplay').prop('disabled', false);
+    scheduleNext();
+  });
+  $('#pauseReplay').on('click', pause);
+  $('#resetReplay').on('click', function () { pause(); frameIndex = 0; renderThrough(-1); });
+  $('#replayPosition').on('input change', function () {
+    pause();
+    frameIndex = Number($(this).val()) + 1;
+    renderThrough(frameIndex - 1);
+  });
+})();
+</script>

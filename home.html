@@ -22,26 +22,23 @@
       <div class="col-12">
         <div class="card">
           <div class="card-body">
-            <div class="form-group">
-              <label>Date range button:</label>
-    
-              <div class="input-group">
-                <button type="button" class="btn btn-default float-right" id="daterange-btn">
+            <div class="form-row align-items-end">
+              <div class="form-group col-md-3">
+                <label for="daterange-btn">Date range</label>
+                <button type="button" class="btn btn-default w-100 text-left" id="daterange-btn">
                   <i class="far fa-calendar-alt"></i> Date range picker
-                  <i class="fas fa-caret-down"></i>
+                  <i class="fas fa-caret-down float-right mt-1"></i>
                 </button>
               </div>
-            </div>
-            <div class="form-row">
-              <div class="form-group col-md-4">
+              <div class="form-group col-md-3">
                 <label for="filterBuilding">Building</label>
                 <select id="filterBuilding" class="form-control"><option value="">All buildings</option></select>
               </div>
-              <div class="form-group col-md-4">
+              <div class="form-group col-md-3">
                 <label for="filterRoom">Room</label>
                 <select id="filterRoom" class="form-control"><option value="">All rooms</option></select>
               </div>
-              <div class="form-group col-md-4">
+              <div class="form-group col-md-3">
                 <label for="filterSensor">Sensor</label>
                 <select id="filterSensor" class="form-control"><option value="">All sensors</option></select>
               </div>
