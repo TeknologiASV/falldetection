@@ -32,6 +32,20 @@
                 </button>
               </div>
             </div>
+            <div class="form-row">
+              <div class="form-group col-md-4">
+                <label for="filterBuilding">Building</label>
+                <select id="filterBuilding" class="form-control"><option value="">All buildings</option></select>
+              </div>
+              <div class="form-group col-md-4">
+                <label for="filterRoom">Room</label>
+                <select id="filterRoom" class="form-control"><option value="">All rooms</option></select>
+              </div>
+              <div class="form-group col-md-4">
+                <label for="filterSensor">Sensor</label>
+                <select id="filterSensor" class="form-control"><option value="">All sensors</option></select>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -95,6 +109,63 @@ $(function () {
   var tempEnd = formatDate(moment()) + " 23:59:59";
   var fallCount = 0;
 
+  function updateSummary(showFallAlert) {
+    $.post('php/get_fall_step_summary.php', {
+      startDate: tempStart,
+      endDate: tempEnd,
+      buildingId: $('#filterBuilding').val() || 0,
+      roomId: $('#filterRoom').val() || 0,
+      sensorId: $('#filterSensor').val() || 0
+    }, function(obj) {
+      if (obj.status !== 'success') {
+        toastr["error"](obj.message || "Unable to load fall detection data", "Failed:");
+        return;
+      }
+      $('#fallCount').text(obj.data.fallCount);
+      $('#stepCount').text(obj.data.stepCount);
+      $('#steps').val(obj.data.stepCount);
+      $('#distances').val(parseFloat((obj.data.stepCount * 80) / 100000).toFixed(2));
+      $('#calories').val(parseFloat(obj.data.stepCount * 0.045).toFixed(2));
+      $('#minutes').val(obj.data.minutes);
+      $('#steps, #distances, #calories, #minutes').trigger('change');
+      if (showFallAlert && fallCount < obj.data.fallCount) {
+        blinkElement();
+      }
+      fallCount = obj.data.fallCount;
+    }, 'json').fail(function() {
+      toastr["error"]("Unable to load fall detection data", "Failed:");
+    });
+  }
+
+  function loadFilterOptions() {
+    $.getJSON('php/get_fall_step_summary.php').done(function(response) {
+      var options = response.data || {};
+      $.each(options.buildings || [], function(_, building) {
+        $('#filterBuilding').append($('<option>').val(building.id).text(building.building_name));
+      });
+      $.each(options.rooms || [], function(_, room) {
+        $('#filterRoom').append($('<option>').val(room.id).text(room.room_name + ' ' + room.room_number).attr('data-building-id', room.building_id));
+      });
+      $.each(options.sensors || [], function(_, sensor) {
+        $('#filterSensor').append($('<option>').val(sensor.id).text(sensor.device_name));
+      });
+      updateSummary(false);
+    }).fail(function() {
+      toastr["error"]("Unable to load building, room, and sensor filters", "Failed:");
+    });
+  }
+
+  $('#filterBuilding').on('change', function() {
+    var buildingId = $(this).val();
+    $('#filterRoom option').each(function() {
+      var optionBuilding = $(this).attr('data-building-id');
+      $(this).prop('hidden', !!optionBuilding && !!buildingId && optionBuilding !== buildingId);
+    });
+    if ($('#filterRoom option:selected').prop('hidden')) $('#filterRoom').val('');
+    updateSummary(false);
+  });
+  $('#filterRoom, #filterSensor').on('change', function() { updateSummary(false); });
+
   //Date range as a button
   $('#daterange-btn').daterangepicker(
     {
@@ -115,30 +186,7 @@ $(function () {
       tempStart = startFormatted;
       tempEnd = endFormatted;
       
-      $.post('php/get_fall_step_summary.php', {startDate: startFormatted, endDate: endFormatted}, function(data){
-        var obj = JSON.parse(data);
-
-        if(obj.status === 'success'){
-          fallCount = obj.fallCount;
-          $('#fallCount').html(obj.fallCount);
-          $('#stepCount').html(obj.stepCount);
-          $("#steps").val(obj.stepCount);
-          $("#distances").val(parseFloat((obj.stepCount * 80)/100000).toFixed(2));
-          $("#calories").val(parseFloat(obj.stepCount * 0.045).toFixed(2));
-          $("#minutes").val(obj.minutes);
-
-          $("#steps").trigger('change');
-          $("#distances").trigger('change');
-          $("#calories").trigger('change');
-          $("#minutes").trigger('change');
-        }
-        else if(obj.status === 'failed'){
-          toastr["error"](obj.message, "Failed:");
-        }
-        else{
-          toastr["error"]("Something wrong when geting data", "Failed:");
-        }
-      });
+      updateSummary(false);
     }
   );
 
@@ -192,61 +240,8 @@ $(function () {
       }
     });
 
-  setInterval(function () {
-    $.post('php/get_fall_step_summary.php', {startDate: tempStart, endDate: tempEnd}, function(data){
-      var obj = JSON.parse(data);
-
-      if(obj.status === 'success'){
-        $('#fallCount').html(obj.fallCount);
-        $('#stepCount').html(obj.stepCount);
-        $("#steps").val(obj.stepCount);
-        $("#distances").val(parseFloat((obj.stepCount * 80)/100000).toFixed(2));
-        $("#calories").val(parseFloat(obj.stepCount * 0.045).toFixed(2));
-        $("#minutes").val(obj.minutes);
-
-        $("#steps").trigger('change');
-        $("#distances").trigger('change');
-        $("#calories").trigger('change');
-        $("#minutes").trigger('change');
-
-        if(fallCount < obj.fallCount){
-          setInterval(blinkElement, 2000);
-          fallCount = obj.fallCount;
-        }
-      }
-      else if(obj.status === 'failed'){
-        toastr["error"](obj.message, "Failed:");
-      }
-      else{
-        toastr["error"]("Something wrong when geting data", "Failed:");
-      }
-    });
-  }, 1000);
-  
-  $.post('php/get_fall_step_summary.php', {startDate: tempStart, endDate: tempEnd}, function(data){
-    var obj = JSON.parse(data);
-
-    if(obj.status === 'success'){
-      fallCount = obj.fallCount;
-      $('#fallCount').html(obj.fallCount);
-      $('#stepCount').html(obj.stepCount);
-      $("#steps").val(obj.stepCount);
-      $("#distances").val(parseFloat((obj.stepCount * 80)/100000).toFixed(2));
-      $("#calories").val(parseFloat(obj.stepCount * 0.045).toFixed(2));
-      $("#minutes").val(obj.minutes);
-
-      $("#steps").trigger('change');
-      $("#distances").trigger('change');
-      $("#calories").trigger('change');
-      $("#minutes").trigger('change');
-    }
-    else if(obj.status === 'failed'){
-      toastr["error"](obj.message, "Failed:");
-    }
-    else{
-      toastr["error"]("Something wrong when geting data", "Failed:");
-    }
-  });
+  loadFilterOptions();
+  setInterval(function() { updateSummary(true); }, 1000);
 });
 
 function blinkElement() {
