@@ -62,10 +62,10 @@ if(!isset($_SESSION['userID'])){
   <!-- Main Sidebar Container -->
   <aside class="main-sidebar sidebar-dark-primary elevation-4" style="background-color: white;">
     <!-- Brand Logo -->
-    <!--a href="#" class="brand-link logo-switch" style="line-height: 2.5;">
-      <img src="images/logo.png" alt="Melaka Logo" class="brand-image-xl logo-xs" style="left: 10%;width: 70%;max-height: 100%;">
-      <img src="images/logoBig.png" alt="Melaka Logo" class="brand-image-xl logo-xl" style="left: 10%;width: 80%;top: 0px;max-height: 100%;">
-    </a-->
+    <a href="#" class="brand-link logo-switch" style="line-height: 2.5;">
+      <img src="images/logo.png" alt="T-ASV Logo" class="brand-image-xl logo-xs" style="left: 10%;width: 70%;max-height: 100%;">
+      <img src="images/logoBig.png" alt="T-ASV Logo" class="brand-image-xl logo-xl" style="left: 15%;width: 50%;top: 0px;max-height: 100%;">
+    </a>
 
     <!-- Sidebar -->
     <div class="sidebar">
@@ -86,7 +86,7 @@ if(!isset($_SESSION['userID'])){
               <p>Visualisation</p>
             </a>
           </li>
-          <!--li class="nav-item has-treeview">
+          <li class="nav-item has-treeview">
             <a href="#" class="nav-link" style="color: black;">
               <i class="nav-icon fas fa-cogs"></i>
               <p>Settings<i class="fas fa-angle-left right"></i></p>
@@ -113,7 +113,7 @@ if(!isset($_SESSION['userID'])){
               <i class="nav-icon fas fa-sign-out-alt"></i>
               <p>Logout</p>
             </a>
-          </li-->
+          </li>
         </ul>
       </nav>
       <!-- /.sidebar-menu -->
