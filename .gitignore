@@ -1,7 +1,4 @@
-# Deployment secrets and local database settings
-.env
-.env.*
-!.env.example
+# Private database configuration
 /config/database.local.php
 /db_config.php
 

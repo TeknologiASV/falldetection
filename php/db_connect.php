@@ -38,20 +38,6 @@ if (is_file($hostingerConfig) && is_readable($hostingerConfig)) {
     }
 }
 
-// Local XAMPP fallback. Hostinger should use db_config.php above.
-$localEnvFile = dirname(__DIR__) . DIRECTORY_SEPARATOR . '.env';
-if (is_file($localEnvFile) && is_readable($localEnvFile)) {
-    $localConfig = @parse_ini_file($localEnvFile, false, INI_SCANNER_RAW);
-    if (is_array($localConfig)) {
-        foreach (array_change_key_case($localConfig, CASE_UPPER) as $key => $value) {
-            if (!array_key_exists($key, $dbConfig)) {
-                $dbConfig[$key] = $value;
-            }
-        }
-    }
-    unset($localConfig, $key, $value);
-}
-
 $dbHost = isset($dbConfig['DB_HOST']) ? $dbConfig['DB_HOST'] : null;
 $dbPort = isset($dbConfig['DB_PORT']) && $dbConfig['DB_PORT'] !== '' ? (int)$dbConfig['DB_PORT'] : 3306;
 $dbName = isset($dbConfig['DB_NAME']) ? $dbConfig['DB_NAME'] : null;
