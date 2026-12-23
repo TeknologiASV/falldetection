@@ -81,22 +81,20 @@
     $('#playReplay').prop('disabled', frames.length === 0);
     $('#pauseReplay').prop('disabled', true);
   }
-  function renderThrough(index) {
-    var shown = frames.slice(0, Math.max(0, index + 1));
-    Plotly.react(plot, [{
-      x: shown.map(function (frame) { return frame.x; }),
-      y: shown.map(function (frame) { return frame.y; }),
-      z: shown.map(function (frame) { return frame.z; }),
-      mode: 'markers', type: 'scatter3d',
-      marker: {color: 'rgb(255,0,0)', size: 4}
-    }], layout, {responsive: true});
+  function renderFrame(index) {
+    var frame = index >= 0 ? frames[index] : null;
+    Plotly.restyle(plot, {
+      x: [frame ? [frame.x] : []],
+      y: [frame ? [frame.y] : []],
+      z: [frame ? [frame.z] : []]
+    }, [0]);
     $('#replayPosition').val(Math.max(0, index));
     $('#replayTime').text(index >= 0 && frames[index] ? frames[index].timestamp : 'Ready');
   }
   function scheduleNext() {
     if (frameIndex >= frames.length) { pause(); return; }
     var frame = frames[frameIndex];
-    Plotly.extendTraces(plot, {x: [[frame.x]], y: [[frame.y]], z: [[frame.z]]}, [0]);
+    Plotly.restyle(plot, {x: [[frame.x]], y: [[frame.y]], z: [[frame.z]]}, [0]);
     $('#replayPosition').val(frameIndex);
     $('#replayTime').text(frame.timestamp);
     frameIndex++;
@@ -150,7 +148,7 @@
       $('#replayPosition').attr('max', Math.max(0, frames.length - 1)).prop('disabled', frames.length === 0).val(0);
       $('#playReplay, #resetReplay').prop('disabled', frames.length === 0);
       $('#pauseReplay').prop('disabled', true);
-      renderThrough(-1);
+      renderFrame(-1);
       $('#replayStatus').text(frames.length ? frames.length + ' samples loaded. Press Play to replay.' : 'No samples found for this sensor and time range.');
     }).fail(function (xhr) {
       var response = xhr.responseJSON || {};
@@ -165,18 +163,18 @@
     if (!frames.length) return;
     if (frameIndex >= frames.length) {
       frameIndex = 0;
-      renderThrough(-1);
+      renderFrame(-1);
     }
     $('#playReplay').prop('disabled', true);
     $('#pauseReplay').prop('disabled', false);
     scheduleNext();
   });
   $('#pauseReplay').on('click', pause);
-  $('#resetReplay').on('click', function () { pause(); frameIndex = 0; renderThrough(-1); });
+  $('#resetReplay').on('click', function () { pause(); frameIndex = 0; renderFrame(-1); });
   $('#replayPosition').on('input change', function () {
     pause();
     frameIndex = Number($(this).val()) + 1;
-    renderThrough(frameIndex - 1);
+    renderFrame(frameIndex - 1);
   });
 })();
 </script>
