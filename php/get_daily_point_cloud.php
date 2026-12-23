@@ -69,17 +69,21 @@ if (!$stmt->execute()) {
 }
 $result = $stmt->get_result();
 $frames = array();
+$sampleCount = 0;
 while ($row = $result->fetch_assoc()) {
-    if (count($frames) >= 20000) {
+    if ($sampleCount >= 20000) {
         $stmt->close();
         point_cloud_reply('failed', 'The selected range contains more than 20,000 samples. Choose a shorter range.', null, 400);
     }
-    $frames[] = array(
-        'timestamp' => $row['Date'],
-        'x' => (float)$row['x_point'],
-        'y' => (float)$row['y_point'],
-        'z' => (float)$row['z_point']
-    );
+    $lastIndex = count($frames) - 1;
+    if ($lastIndex < 0 || $frames[$lastIndex]['timestamp'] !== $row['Date']) {
+        $frames[] = array('timestamp' => $row['Date'], 'x' => array(), 'y' => array(), 'z' => array());
+        $lastIndex++;
+    }
+    $frames[$lastIndex]['x'][] = (float)$row['x_point'];
+    $frames[$lastIndex]['y'][] = (float)$row['y_point'];
+    $frames[$lastIndex]['z'][] = (float)$row['z_point'];
+    $sampleCount++;
 }
 $stmt->close();
-point_cloud_reply('success', '', array('sensor' => $sensor['device_name'], 'frames' => $frames));
+point_cloud_reply('success', '', array('sensor' => $sensor['device_name'], 'sampleCount' => $sampleCount, 'frames' => $frames));

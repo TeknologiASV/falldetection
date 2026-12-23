@@ -57,10 +57,11 @@
     autosize: true,
     margin: {l: 0, r: 0, b: 0, t: 45},
     scene: {
-      aspectmode: 'data',
-      xaxis: {title: 'X', zeroline: false},
-      yaxis: {title: 'Y', zeroline: false},
-      zaxis: {title: 'Z', zeroline: false},
+      aspectmode: 'cube',
+      aspectratio: {x: 1, y: 1, z: 1},
+      xaxis: {title: 'X', range: [-4, 4], autorange: false, fixedrange: true, zeroline: false},
+      yaxis: {title: 'Y', range: [-1, 5], autorange: false, fixedrange: true, zeroline: false},
+      zaxis: {title: 'Z', range: [-1, 3], autorange: false, fixedrange: true, zeroline: false},
       camera: {eye: {x: 1.4, y: 1.4, z: 1.2}}
     }
   };
@@ -84,9 +85,9 @@
   function renderFrame(index) {
     var frame = index >= 0 ? frames[index] : null;
     Plotly.restyle(plot, {
-      x: [frame ? [frame.x] : []],
-      y: [frame ? [frame.y] : []],
-      z: [frame ? [frame.z] : []]
+      x: [frame ? frame.x : []],
+      y: [frame ? frame.y : []],
+      z: [frame ? frame.z : []]
     }, [0]);
     $('#replayPosition').val(Math.max(0, index));
     $('#replayTime').text(index >= 0 && frames[index] ? frames[index].timestamp : 'Ready');
@@ -94,7 +95,7 @@
   function scheduleNext() {
     if (frameIndex >= frames.length) { pause(); return; }
     var frame = frames[frameIndex];
-    Plotly.restyle(plot, {x: [[frame.x]], y: [[frame.y]], z: [[frame.z]]}, [0]);
+    Plotly.restyle(plot, {x: [frame.x], y: [frame.y], z: [frame.z]}, [0]);
     $('#replayPosition').val(frameIndex);
     $('#replayTime').text(frame.timestamp);
     frameIndex++;
@@ -145,11 +146,12 @@
     }, null, 'json').done(function (response) {
       frames = response.data.frames || [];
       frameIndex = 0;
+      var sampleCount = response.data.sampleCount || 0;
       $('#replayPosition').attr('max', Math.max(0, frames.length - 1)).prop('disabled', frames.length === 0).val(0);
       $('#playReplay, #resetReplay').prop('disabled', frames.length === 0);
       $('#pauseReplay').prop('disabled', true);
       renderFrame(-1);
-      $('#replayStatus').text(frames.length ? frames.length + ' samples loaded. Press Play to replay.' : 'No samples found for this sensor and time range.');
+      $('#replayStatus').text(frames.length ? frames.length + ' timestamp groups containing ' + sampleCount + ' samples loaded. Press Play to replay.' : 'No samples found for this sensor and time range.');
     }).fail(function (xhr) {
       var response = xhr.responseJSON || {};
       $('#replayStatus').text(response.message || 'Could not load point-cloud samples.');
