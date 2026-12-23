@@ -1,84 +1,72 @@
 <?php
 date_default_timezone_set('Asia/Kuala_Lumpur');
-
 mysqli_report(MYSQLI_REPORT_OFF);
 
-// Hostinger: keep db_config.php beside public_html, outside the web root.
-// It may return a DB_* array or define common connection variables.
+// Hostinger config sits beside public_html, outside the public web root.
 $documentRoot = isset($_SERVER['DOCUMENT_ROOT']) && $_SERVER['DOCUMENT_ROOT'] !== ''
     ? rtrim($_SERVER['DOCUMENT_ROOT'], DIRECTORY_SEPARATOR)
     : dirname(dirname(__DIR__));
 $hostingerConfig = dirname($documentRoot) . DIRECTORY_SEPARATOR . 'db_config.php';
+$dbConfig = array();
+
 if (is_file($hostingerConfig) && is_readable($hostingerConfig)) {
     $returnedConfig = require $hostingerConfig;
-    $hostingerValues = is_array($returnedConfig) ? $returnedConfig : array();
-    $hostingerValues = array_change_key_case($hostingerValues, CASE_UPPER);
-    $hostingerVars = get_defined_vars();
-    $hostingerAliases = array(
-        'DB_HOST' => array('DB_HOST', 'db_host', 'dbHost', 'servername', 'host'),
-        'DB_PORT' => array('DB_PORT', 'db_port', 'dbPort', 'port'),
-        'DB_NAME' => array('DB_NAME', 'db_name', 'dbName', 'dbname', 'database'),
-        'DB_USER' => array('DB_USER', 'db_user', 'dbUser', 'username', 'user'),
-        'DB_PASSWORD' => array('DB_PASSWORD', 'db_password', 'dbPassword', 'dbpass', 'password')
-    );
-    foreach (array('DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD') as $key) {
-        if (getenv($key) !== false) {
-            continue;
-        }
-        if (array_key_exists($key, $hostingerValues)) {
-            putenv($key . '=' . (string)$hostingerValues[$key]);
-            continue;
-        }
-        if (defined($key)) {
-            putenv($key . '=' . (string)constant($key));
-            continue;
-        }
-        foreach ($hostingerAliases[$key] as $alias) {
-            if (array_key_exists($alias, $hostingerVars) && $hostingerVars[$alias] !== null) {
-                putenv($key . '=' . (string)$hostingerVars[$alias]);
-                break;
+    if (is_array($returnedConfig)) {
+        $dbConfig = array_change_key_case($returnedConfig, CASE_UPPER);
+    } else {
+        $configVars = get_defined_vars();
+        $aliases = array(
+            'DB_HOST' => array('DB_HOST', 'db_host', 'dbHost', 'servername', 'host'),
+            'DB_PORT' => array('DB_PORT', 'db_port', 'dbPort', 'port'),
+            'DB_NAME' => array('DB_NAME', 'db_name', 'dbName', 'dbname', 'database'),
+            'DB_USER' => array('DB_USER', 'db_user', 'dbUser', 'username', 'user'),
+            'DB_PASSWORD' => array('DB_PASSWORD', 'db_password', 'dbPassword', 'dbpass', 'password')
+        );
+        foreach ($aliases as $key => $names) {
+            if (defined($key)) {
+                $dbConfig[$key] = constant($key);
+                continue;
+            }
+            foreach ($names as $name) {
+                if (array_key_exists($name, $configVars) && $configVars[$name] !== null) {
+                    $dbConfig[$key] = $configVars[$name];
+                    break;
+                }
             }
         }
+        unset($configVars, $aliases, $names, $name, $key);
     }
-    unset($returnedConfig, $hostingerValues, $DB_HOST, $DB_PORT, $DB_NAME, $DB_USER, $DB_PASSWORD,
-        $db_host, $db_port, $db_name, $db_user, $db_password, $servername, $host, $port, $dbname, $database, $username, $user, $dbpass,
-        $hostingerVars, $hostingerAliases, $key, $alias);
 }
-unset($documentRoot, $hostingerConfig);
 
-// Allow a git-ignored project .env for local XAMPP use. Process variables and
-// values loaded from db_config.php take precedence over values from this file.
+// Local XAMPP fallback. Hostinger should use db_config.php above.
 $localEnvFile = dirname(__DIR__) . DIRECTORY_SEPARATOR . '.env';
 if (is_file($localEnvFile) && is_readable($localEnvFile)) {
-    $localEnv = @parse_ini_file($localEnvFile, false, INI_SCANNER_RAW);
-    if (is_array($localEnv)) {
-        foreach (array('DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD') as $key) {
-            if (getenv($key) === false && array_key_exists($key, $localEnv)) {
-                putenv($key . '=' . (string)$localEnv[$key]);
+    $localConfig = @parse_ini_file($localEnvFile, false, INI_SCANNER_RAW);
+    if (is_array($localConfig)) {
+        foreach (array_change_key_case($localConfig, CASE_UPPER) as $key => $value) {
+            if (!array_key_exists($key, $dbConfig)) {
+                $dbConfig[$key] = $value;
             }
         }
     }
+    unset($localConfig, $key, $value);
 }
 
-$dbHost = getenv('DB_HOST');
-$dbPort = getenv('DB_PORT');
-$dbName = getenv('DB_NAME');
-$dbUser = getenv('DB_USER');
-$dbPassword = getenv('DB_PASSWORD');
+$dbHost = isset($dbConfig['DB_HOST']) ? $dbConfig['DB_HOST'] : null;
+$dbPort = isset($dbConfig['DB_PORT']) && $dbConfig['DB_PORT'] !== '' ? (int)$dbConfig['DB_PORT'] : 3306;
+$dbName = isset($dbConfig['DB_NAME']) ? $dbConfig['DB_NAME'] : null;
+$dbUser = isset($dbConfig['DB_USER']) ? $dbConfig['DB_USER'] : null;
+$dbPassword = array_key_exists('DB_PASSWORD', $dbConfig) ? (string)$dbConfig['DB_PASSWORD'] : null;
 
-if ($dbHost === false || $dbName === false || $dbUser === false || $dbPassword === false) {
+if ($dbHost === null || $dbHost === '' || $dbName === null || $dbName === '' || $dbUser === null || $dbUser === '' || $dbPassword === null) {
     error_log('Database connection configuration is missing.');
     http_response_code(500);
     exit('Database connection is unavailable.');
 }
 
-if ($dbPort === false || $dbPort === '') {
-    $dbPort = '3306';
-}
-
 $db = mysqli_init();
-if ($db === false || !$db->real_connect($dbHost, $dbUser, $dbPassword, $dbName, (int)$dbPort)) {
-    error_log('Database connection failed. Check deployment configuration and database availability.');
+if ($db === false || !$db->real_connect($dbHost, $dbUser, $dbPassword, $dbName, $dbPort)) {
+    error_log('Database connection failed. Check db_config.php and database availability.');
     http_response_code(500);
     exit('Database connection is unavailable.');
 }
@@ -89,5 +77,5 @@ if (!$db->set_charset('utf8mb4')) {
     exit('Database connection is unavailable.');
 }
 
-unset($dbHost, $dbPort, $dbName, $dbUser, $dbPassword);
+unset($documentRoot, $hostingerConfig, $dbConfig, $dbHost, $dbPort, $dbName, $dbUser, $dbPassword);
 ?>
