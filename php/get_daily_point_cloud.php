@@ -39,8 +39,14 @@ $validDateTime = function ($value) use ($datePattern) {
     $second = (int)substr($value, 17, 2);
     return checkdate($month, $day, $year) && $hour < 24 && $minute < 60 && $second < 60;
 };
-if (!$validDateTime($start) || !$validDateTime($end) || $start > $end || $sensorId < 1) {
-    point_cloud_reply('failed', 'Select a sensor and a valid start and end date/time.', null, 400);
+if ($sensorId < 1) {
+    point_cloud_reply('failed', 'Select an active sensor.', null, 400);
+}
+if (!$validDateTime($start) || !$validDateTime($end)) {
+    point_cloud_reply('failed', 'The start or end date/time has an invalid format.', null, 400);
+}
+if ($start > $end) {
+    point_cloud_reply('failed', 'Start date/time must be before or equal to end date/time.', null, 400);
 }
 
 $sensorStmt = $db->prepare('SELECT device_name FROM devices WHERE id = ? AND is_active = 1 LIMIT 1');

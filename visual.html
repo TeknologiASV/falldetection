@@ -70,7 +70,11 @@
     function pad(value) { return value < 10 ? '0' + value : String(value); }
     return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':00';
   }
-  function sqlDateTime(value) { return value.replace('T', ' '); }
+  function sqlDateTime(value) {
+    var normalized = value.replace('T', ' ');
+    if (normalized.length === 16) normalized += ':00';
+    return normalized.substring(0, 19);
+  }
   function pause() {
     if (replayTimer !== null) window.clearTimeout(replayTimer);
     replayTimer = null;
@@ -130,7 +134,7 @@
     var start = $('#replayStart').val();
     var end = $('#replayEnd').val();
     var sensorId = $('#replaySensor').val();
-    if (!sensorId || !start || !end || start > end) {
+    if (!sensorId || !start || !end || sqlDateTime(start) > sqlDateTime(end)) {
       toastr.error('Choose a sensor and a valid start and end date/time.', 'Failed:');
       return;
     }
