@@ -215,6 +215,21 @@ $(function () {
     "hideMethod": "fadeOut"
   }
 
+  // Dashboard content is loaded over AJAX, so keep polling from this page shell.
+  var knownFallAlarms = {};
+  function pollFallAlarms() {
+    $.getJSON('php/api_fall_notifications.php').done(function(response) {
+      if (!response.success || !response.data) return;
+      (response.data.alarms || []).forEach(function(alarm) {
+        if (knownFallAlarms[alarm.event_uuid]) return;
+        knownFallAlarms[alarm.event_uuid] = true;
+        toastr.error('Fall detected by ' + alarm.device_name + ' at ' + alarm.detected_at, 'Pending fall alarm');
+      });
+    });
+  }
+  pollFallAlarms();
+  window.setInterval(pollFallAlarms, 5000);
+
   $('#sideMenu').on('click', '.link', function(){
       $('#spinnerLoading').hide();
       var files = $(this).attr('data-file');

@@ -1,0 +1,14 @@
+{
+  "info": {"name":"Fall Detection API v1","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+  "variable": [{"key":"base_url","value":"http://localhost/falldetection/api/v1"},{"key":"client_id","value":""},{"key":"client_secret","value":""},{"key":"token","value":""},{"key":"event_uuid","value":"8c6dc8bc-5fc5-4c79-a31c-4f817e59dd46"}],
+  "item": [
+    {"name":"Get token","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/auth/token","body":{"mode":"raw","raw":"{\"client_id\":\"{{client_id}}\",\"client_secret\":\"{{client_secret}}\"}","options":{"raw":{"language":"json"}}}}},
+    {"name":"Submit steps","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/steps","body":{"mode":"raw","raw":"{\"recorded_at\":\"2026-12-27T22:30:00+08:00\",\"step_count\":1250}","options":{"raw":{"language":"json"}}}}},
+    {"name":"Submit fall","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/falls","body":{"mode":"raw","raw":"{\"event_uuid\":\"{{event_uuid}}\",\"detected_at\":\"2026-12-27T22:30:00+08:00\",\"confidence\":0.95}","options":{"raw":{"language":"json"}}}}},
+    {"name":"Reset fall","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/falls/reset","body":{"mode":"raw","raw":"{\"event_uuid\":\"{{event_uuid}}\",\"reset_reason\":\"manually_confirmed\"}","options":{"raw":{"language":"json"}}}}},
+    {"name":"Submit activity and point cloud","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/activities","body":{"mode":"raw","raw":"{\"recorded_at\":\"2026-12-27T22:30:00+08:00\",\"activity\":\"walking\",\"point_cloud\":{\"points\":[{\"x\":0.1,\"y\":1.2,\"z\":0.3}]}}","options":{"raw":{"language":"json"}}}}},
+    {"name":"Get my device","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{base_url}}/devices/me"}},
+    {"name":"Get device status","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{base_url}}/devices/status"}},
+    {"name":"Get notifications","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{base_url}}/notifications"}}
+  ]
+}
