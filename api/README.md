@@ -8,13 +8,15 @@ Apply `api/v1/database/api_migration.sql` once to the existing database before u
 
 ## Client registration
 
-Register an active device from the project root using CLI. Find IDs in the existing `devices` table. Credentials are printed once; keep the secret in a protected device configuration file.
+SAdmin can register clients from **API Management → API Clients** in the dashboard. Choose an active device; the generated secret is shown once and should be stored in a protected integration configuration. The screen supports status changes, token revocation, details, and credential rotation.
+
+The CLI remains available for maintenance and uses the same provisioning service. Find IDs in the existing `devices` table:
 
 ```sh
 php api/v1/bin/create_client.php 1 raspberry-pi-1
 ```
 
-Disable/re-enable clients by setting `api_clients.status` to `disabled`/`active`. To revoke every issued token for a client, update `api_access_tokens.revoked_at=NOW()` for its ID. Regenerate credentials by disabling the old client and creating a new one; the plaintext secret cannot be retrieved.
+Disabling a client revokes its existing tokens and prevents client-secret authentication. Enabling it allows new authentication; revoked tokens stay revoked. Credential rotation changes both the client ID and secret on the existing client record and revokes all of its tokens. The plaintext secret cannot be retrieved after the one-time display. The current schema supports one device per client and has no organization or description fields; multi-device access would need a separate client-device permission mapping.
 
 ## Base URL and authentication
 
