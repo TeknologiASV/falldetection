@@ -6,7 +6,7 @@ function api_authenticate()
     if (!preg_match('/^Bearer\s+([A-Za-z0-9_-]+)$/i', $header, $match)) api_reply(401, false, 'Bearer token required.', null, 'UNAUTHENTICATED');
     $hash = hash('sha256', $match[1]);
     $db = api_db();
-    $stmt = $db->prepare("SELECT t.id AS token_id, c.id AS client_id, c.device_id, d.device_name FROM api_access_tokens t JOIN api_clients c ON c.id=t.api_client_id JOIN devices d ON d.id=c.device_id WHERE t.token_hash=? AND t.revoked_at IS NULL AND t.expires_at>NOW() AND c.status='active' AND d.is_active=1 LIMIT 1");
+    $stmt = $db->prepare("SELECT t.id AS token_id, c.id AS id, c.id AS client_id, c.id AS api_client_id, c.device_id, d.device_name FROM api_access_tokens t JOIN api_clients c ON c.id=t.api_client_id LEFT JOIN devices d ON d.id=c.device_id WHERE t.token_hash=? AND t.revoked_at IS NULL AND t.expires_at>NOW() AND c.status='active' AND (c.device_id IS NULL OR d.is_active=1) LIMIT 1");
     if (!$stmt) api_reply(500, false, 'Authentication service unavailable.', null, 'INTERNAL_ERROR');
     $stmt->bind_param('s', $hash);
     $stmt->execute();

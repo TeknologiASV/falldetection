@@ -58,3 +58,8 @@ function api_authorization()
     }
     return '';
 }
+
+function api_require_device_scope($client)
+{
+    if (empty($client['device_id']) || empty($client['device_name'])) api_reply(403, false, 'This API client is not configured for device ingestion.', null, 'FORBIDDEN');
+}

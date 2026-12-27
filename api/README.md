@@ -1,26 +1,32 @@
-# Fall Detection API v1
+# Fall Detection External Integration API v1
 
-## Existing architecture and choices
+The Fall Detection platform is the data provider. Authorized external systems retrieve the platform’s building, room, step and fall data, receive durable fall-event notifications, and may reset alarms within their assigned building scope.
 
-This API is an additive PHP 7.2-compatible endpoint set over the existing `mysqli`/MariaDB application. The existing `step`, `fall`, and `pointCloud` tables identify devices by `Device` (the registered `devices.device_name`). Falls create a `fall` row and a unique `fall_alarms` row in one transaction. Activities have no legacy table, so the migration adds `api_activity_events` for the activity label and original JSON payload while inserting each x/y/z point into `pointCloud`. The repository contains no Python client, WebSocket server, Socket.IO runtime, or notification provider. The dashboard therefore polls pending DB alarms every five seconds; MariaDB remains authoritative.
+## Deployment and migrations
 
-Apply `api/v1/database/api_migration.sql` once to the existing database before using the API. It adds the client/token and activity tables and reset metadata columns; it does not remove or rewrite existing records. Configure Apache `mod_rewrite` and allow `.htaccess` overrides for `/api/v1/` routes.
+The API uses the existing PHP `mysqli` connection and MariaDB database. Apply migrations in this order:
 
-## Client registration
+1. `database/mvp_migration.sql` for buildings, floors, rooms and device assignment history.
+2. `api/v1/database/api_migration.sql` for API credentials, tokens and alarm reset fields.
+3. `api/v1/database/external_integration_migration.sql` for organization data, client building grants, reset attribution and the event outbox/triggers.
 
-SAdmin can register clients from **API Management → API Clients** in the dashboard. Choose an active device; the generated secret is shown once and should be stored in a protected integration configuration. The screen supports status changes, token revocation, details, and credential rotation.
+Review and back up the database before applying these one-time migrations. The external integration migration preserves existing client rows, makes their legacy `device_id` optional, and backfills each client’s current assigned building. A legacy client whose device has no active room assignment receives no building grant; SAdmin must assign its permitted buildings. It does not grant all buildings by default.
 
-The CLI remains available for maintenance and uses the same provisioning service. Find IDs in the existing `devices` table:
+The current project references a Hostinger-style external database configuration, but the repository cannot identify the deployed hosting tier. Hostinger documents that Web and Cloud plans do not accept inbound WebSockets and limit a request to 120 seconds; a VPS is needed for an always-running WebSocket service or worker ([Hostinger Node.js limits](https://www.hostinger.com/support/hostinger-node-js-limits-for-web-and-cloud-plans/), [Hostinger connectivity support](https://www.hostinger.com/support/which-web-standards-and-connectivity-features-are-supported-at-hostinger/)). This implementation does **not** claim WebSocket support. Use the authenticated cursor-based polling endpoint below. Deploying actual WebSockets requires a VPS or another persistent service and an additional tested publisher/consumer deployment.
 
-```sh
-php api/v1/bin/create_client.php 1 raspberry-pi-1
-```
+## External client setup
 
-Disabling a client revokes its existing tokens and prevents client-secret authentication. Enabling it allows new authentication; revoked tokens stay revoked. Credential rotation changes both the client ID and secret on the existing client record and revokes all of its tokens. The plaintext secret cannot be retrieved after the one-time display. The current schema supports one device per client and has no organization or description fields; multi-device access would need a separate client-device permission mapping.
+SAdmin creates a client in **API Management → API Clients**, enters its name and organisation, and assigns one or more permitted buildings. The Client Secret is displayed once. Secrets use the same `password_hash` mechanism as the existing API, and bearer token values are stored only as SHA-256 hashes. Clients without building grants can authenticate but cannot retrieve location-scoped data.
 
-## Base URL and authentication
+Clients are scoped through `api_client_buildings`. Building grants scope buildings, floors, rooms, and records for devices assigned to those rooms at the record timestamp. Historical device-room assignment intervals are honored. Each device has at most one assignment at a given time under the existing room-management behavior.
 
-Base URL: `https://your-domain.com/api/v1`. All bodies are JSON. Get a one-hour bearer token:
+Legacy API clients retain their device scope and their existing ingestion routes. New building-scoped clients have no device assignment and cannot use device ingestion routes. External integrations should use the read API and reset operation below.
+
+## Authentication
+
+Base URL: `https://your-domain.com/api/v1`
+
+Request a one-hour bearer token:
 
 ```http
 POST /auth/token
@@ -28,40 +34,69 @@ Content-Type: application/json
 ```
 
 ```json
-{"client_id":"fd_…","client_secret":"one-time-shown-secret"}
+{"client_id":"external_company_001","client_secret":"one-time-issued-secret"}
 ```
 
-Token success returns `data.access_token`, `data.token_type` (`Bearer`), and `data.expires_in`. Send `Authorization: Bearer ACCESS_TOKEN` on protected routes. Token and client secrets are stored only as hashes. A client is restricted to its mapped device; request-supplied device IDs are ignored.
+Successful responses contain `data.access_token`, `data.token_type` (`Bearer`) and `data.expires_in`. Add `Authorization: Bearer ACCESS_TOKEN` to protected requests. Expired/revoked tokens and disabled clients are rejected on every request. Disable and credential rotation revoke existing tokens.
 
-## Endpoints
+## Retrieve data
 
-| Method/path | Request | Result |
-|---|---|---|
-| `POST /auth/token` | `client_id`, `client_secret` | Bearer access token |
-| `POST /steps` | `recorded_at`, nonnegative integer `step_count` | Insert into legacy `step` |
-| `POST /falls` | RFC 4122 `event_uuid`, `detected_at`, optional `confidence` | Transactional `fall` and pending `fall_alarms` records; duplicate UUID returns 409 |
-| `POST /falls/reset` | `event_uuid`, optional `reset_reason` | Owner device resets its alarm; idempotent; retains original fall |
-| `POST /activities` | `recorded_at`, optional `activity`, optional `point_cloud.points` array of `{x,y,z}` | Original payload/activity and normalized points stored |
-| `GET /devices/me` | — | Authenticated device identity |
-| `GET /devices/status` | — | Latest step/fall/point-cloud timestamps |
-| `GET /notifications` | — | Up to 100 pending or failed alarms for the authenticated device |
+All list endpoints return `success`, `message`, a `data` array, and root-level `pagination` fields: `page`, `per_page`, `total`, `has_more`. `per_page` defaults to 50 and is limited to 100. Dates use `YYYY-MM-DD` or `YYYY-MM-DD HH:MM:SS`; the day-only `date_to` includes the full day.
 
-Example step body: `{"recorded_at":"2026-12-27T22:30:00+08:00","step_count":1250}`
+| Method/path | Purpose and filters |
+|---|---|
+| `GET /buildings` | Authorized active buildings; optional `q`, `page`, `per_page` |
+| `GET /floors` | Authorized active floors; optional `building_id`, `q`, `page`, `per_page` |
+| `GET /rooms` | Authorized active rooms; optional `building_id`, `floor_id`, `q`, `page`, `per_page` |
+| `GET /steps` | Existing raw rows in `step`; optional `building_id`, `floor_id`, `room_id`, numeric `device_id`, `device_name`, `date_from`, `date_to`, `page`, `per_page` |
+| `GET /falls` | Existing `fall` rows with matching alarm info; same scope/date filters plus `status` and `event_uuid` |
 
-Example fall body: `{"event_uuid":"8c6dc8bc-5fc5-4c79-a31c-4f817e59dd46","detected_at":"2026-12-27T22:30:00+08:00","confidence":0.95}`. Confidence is accepted as metadata by clients but the legacy fall schema has nowhere to store it, so the API does not persist it.
+Step rows are returned as stored (`step_count` per source row); the API does not alter the dashboard’s aggregation/calculation. Records without a device-room assignment matching their recorded timestamp cannot be attributed to a building and are not exposed through the scoped steps/falls API. Falls preserve the UUID/status from the matching `fall_alarms` row; when no matching alarm exists, `event_uuid` is null and status is `unknown`.
 
-Example activity body: `{"recorded_at":"2026-12-27T22:30:00+08:00","activity":"walking","point_cloud":{"points":[{"x":0.1,"y":1.2,"z":0.3}]}}`. The endpoint accepts up to 10,000 points and 5 MiB per request. A point-cloud list may be omitted if only activity data is being recorded.
+Example:
 
-Success bodies use `success`, `message`, and optional `data`; errors add `error_code`. Status codes include 200 (success), 201 (created), 400 (malformed JSON), 401 (invalid credentials/token), 403 (cross-device access), 404 (missing resource/route), 409 (duplicate/conflict), 413 (oversized body), 422 (validation), and 500 (server failure). SQL details are written only to server logs.
+```http
+GET /steps?room_id=10&date_from=2026-12-01&date_to=2026-12-27&page=1&per_page=50
+Authorization: Bearer ACCESS_TOKEN
+```
 
-## Dashboard notification delivery
+## Fall notifications and reconnect
 
-`php/dashboard.php` polls the session-protected `php/api_fall_notifications.php` endpoint every five seconds while the dashboard is open and shows newly seen pending alarms with the existing Toastr library. On reconnect, pending alarms remain queryable. Devices can independently poll `GET /notifications`. No WebSocket service was found or added, so no separate daemon/deployment is required. Existing `trigger_alarm.php` remains a separate notification-processing endpoint; no provider is configured, and this API does not claim external delivery.
+No persistent WebSocket server is included. Poll the durable outbox endpoint every few seconds:
 
-## Raspberry Pi client behavior
+```http
+GET /events?after_id=0&limit=100
+Authorization: Bearer ACCESS_TOKEN
+```
 
-The repository has no Python ingestion source to update. A compatible client should request a token with the provisioned credentials, cache it until shortly before `expires_in`, and retry authentication on 401. Use connect/read timeouts and bounded backoff on network/5xx failures. Persist queued records locally until a 2xx response. Generate one event UUID per detected fall and reuse it for all retries; a 409 duplicate means the first submission already exists. Do not write alarm status fields directly.
+The response contains ordered `fall.detected` and `fall.reset` events, an `id` cursor, and `next_after_id`. Store the cursor durably after processing events and request again with that cursor after reconnecting. Deduplicate by `(event,event_uuid)` in the consumer. Event rows are created by MariaDB triggers when a pending alarm is inserted or an alarm transitions to reset, so event creation participates in the same database transaction as the alarm update. The outbox is the source for polling; no successful socket delivery is claimed.
 
-## Migration and deployment notes
+Example event:
 
-The API uses existing PHP database configuration from `php/db_connect.php`. Run the migration once and verify the Apache rewrite configuration. No provider or WebSocket credentials are required. A dashboard user must already be logged in to receive browser polling results. The API has a 5 MiB body cap and a 10,000-point batch cap.
+```json
+{"id":42,"event":"fall.detected","data":{"event_uuid":"existing-uuid","device_id":"fall-detection-pi1","building_id":1,"floor_id":2,"room_id":10,"detected_at":"2026-12-27 22:30:00","alarm_status":"pending"}}
+```
+
+## Reset a fall alarm
+
+```http
+POST /falls/{event_uuid}/reset
+Authorization: Bearer ACCESS_TOKEN
+Content-Type: application/json
+```
+
+```json
+{"reset_reason":"Incident handled by monitoring team","external_reference":"INC-2026-001"}
+```
+
+The client must hold a grant for the building assigned to the alarm’s device at the fall timestamp. The update is transactional and preserves the original `fall` row. It stores reset time, reason, external reference and the API client ID. Repeating a reset is idempotent. Only a committed transition to `reset` produces a `fall.reset` outbox event.
+
+## Legacy device routes
+
+For backwards compatibility, existing device-scoped API clients can continue using `POST /steps`, `POST /falls`, `POST /activities`, `GET /devices/me`, `GET /devices/status`, `GET /notifications`, and `POST /falls/reset`. New company clients do not receive a device scope and are rejected from those routes. Do not use the ingestion routes as the external consumer integration flow.
+
+## SAdmin client management
+
+Only SAdmin can create/manage API clients and assign authorized buildings. Admin and User cannot load the screen or its backend actions. Changing building grants takes effect on subsequent requests. A client is limited to its assigned buildings; there is no organization-wide wildcard access.
+
+Postman collection: `api/postman/Fall-Detection-API.postman_collection.json`.

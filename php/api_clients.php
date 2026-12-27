@@ -12,6 +12,17 @@ function api_clients_reply($ok, $message, $data = null, $code = 200)
     exit;
 }
 
+function api_clients_building_ids($value)
+{
+    if (!is_array($value)) return array();
+    $ids = array();
+    foreach ($value as $item) {
+        if (!ctype_digit((string)$item) || (int)$item < 1) return array();
+        $ids[] = (int)$item;
+    }
+    return array_values(array_unique($ids));
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $action = isset($_GET['action']) ? (string)$_GET['action'] : 'list';
     if ($action === 'devices') {
@@ -20,12 +31,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $rows = array(); while ($row = $result->fetch_assoc()) $rows[] = $row;
         api_clients_reply(true, '', array('devices' => $rows));
     }
+    if ($action === 'buildings') {
+        $result = $db->query('SELECT id,building_name FROM buildings WHERE is_active=1 ORDER BY building_name');
+        if (!$result) api_clients_reply(false, 'Could not load buildings.', null, 500);
+        $rows = array(); while ($row = $result->fetch_assoc()) $rows[] = $row;
+        api_clients_reply(true, '', array('buildings' => $rows));
+    }
     if ($action === 'detail') {
         $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
-        $stmt = $db->prepare('SELECT c.id,c.client_id,c.client_name,c.device_id,d.device_name,c.status,c.created_at,c.updated_at,c.last_used_at,(SELECT COUNT(*) FROM api_access_tokens t WHERE t.api_client_id=c.id AND t.revoked_at IS NULL AND t.expires_at>NOW()) AS active_tokens,(SELECT COUNT(*) FROM api_access_tokens t WHERE t.api_client_id=c.id AND t.revoked_at IS NOT NULL) AS revoked_tokens FROM api_clients c JOIN devices d ON d.id=c.device_id WHERE c.id=?');
+        $stmt = $db->prepare('SELECT c.id,c.client_id,c.client_name,c.organization_name,c.device_id,d.device_name,c.status,c.created_at,c.updated_at,c.last_used_at,(SELECT COUNT(*) FROM api_access_tokens t WHERE t.api_client_id=c.id AND t.revoked_at IS NULL AND t.expires_at>NOW()) AS active_tokens,(SELECT COUNT(*) FROM api_access_tokens t WHERE t.api_client_id=c.id AND t.revoked_at IS NOT NULL) AS revoked_tokens FROM api_clients c LEFT JOIN devices d ON d.id=c.device_id WHERE c.id=?');
         if (!$stmt) api_clients_reply(false, 'Could not load client details.', null, 500);
         $stmt->bind_param('i', $id); $stmt->execute(); $client = $stmt->get_result()->fetch_assoc(); $stmt->close();
         if (!$client) api_clients_reply(false, 'API client not found.', null, 404);
+        $grants = $db->prepare('SELECT b.id,b.building_name FROM api_client_buildings cb JOIN buildings b ON b.id=cb.building_id WHERE cb.api_client_id=? ORDER BY b.building_name');
+        $grants->bind_param('i', $id); $grants->execute(); $grantResult=$grants->get_result(); $client['buildings']=array(); while($building=$grantResult->fetch_assoc())$client['buildings'][]=$building; $grants->close();
         api_clients_reply(true, '', $client);
     }
     $query = isset($_GET['q']) ? trim((string)$_GET['q']) : '';
@@ -33,13 +52,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if (!in_array($status, array('', 'active', 'disabled'), true) || strlen($query) > 100) api_clients_reply(false, 'Invalid filter.', null, 400);
     $like = '%' . $query . '%';
     if ($status === '') {
-        $stmt = $db->prepare('SELECT c.id,c.client_id,c.client_name,c.device_id,d.device_name,c.status,c.created_at,c.last_used_at FROM api_clients c JOIN devices d ON d.id=c.device_id WHERE c.client_id LIKE ? OR c.client_name LIKE ? ORDER BY c.created_at DESC');
+        $stmt = $db->prepare('SELECT c.id,c.client_id,c.client_name,c.organization_name,c.device_id,d.device_name,c.status,c.created_at,c.last_used_at FROM api_clients c LEFT JOIN devices d ON d.id=c.device_id WHERE c.client_id LIKE ? OR c.client_name LIKE ? OR c.organization_name LIKE ? ORDER BY c.created_at DESC');
         if (!$stmt) api_clients_reply(false, 'Could not load API clients.', null, 500);
-        $stmt->bind_param('ss', $like, $like);
+        $stmt->bind_param('sss', $like, $like, $like);
     } else {
-        $stmt = $db->prepare('SELECT c.id,c.client_id,c.client_name,c.device_id,d.device_name,c.status,c.created_at,c.last_used_at FROM api_clients c JOIN devices d ON d.id=c.device_id WHERE (c.client_id LIKE ? OR c.client_name LIKE ?) AND c.status=? ORDER BY c.created_at DESC');
+        $stmt = $db->prepare('SELECT c.id,c.client_id,c.client_name,c.organization_name,c.device_id,d.device_name,c.status,c.created_at,c.last_used_at FROM api_clients c LEFT JOIN devices d ON d.id=c.device_id WHERE (c.client_id LIKE ? OR c.client_name LIKE ? OR c.organization_name LIKE ?) AND c.status=? ORDER BY c.created_at DESC');
         if (!$stmt) api_clients_reply(false, 'Could not load API clients.', null, 500);
-        $stmt->bind_param('sss', $like, $like, $status);
+        $stmt->bind_param('ssss', $like, $like, $like, $status);
     }
     if (!$stmt->execute()) { $stmt->close(); api_clients_reply(false, 'Could not load API clients.', null, 500); }
     $result = $stmt->get_result(); $rows = array(); while ($row = $result->fetch_assoc()) $rows[] = $row; $stmt->close();
@@ -53,15 +72,27 @@ $id = isset($_POST['id']) ? (int)$_POST['id'] : 0;
 
 if ($action === 'create') {
     $name = trim((string)(isset($_POST['client_name']) ? $_POST['client_name'] : ''));
-    $deviceId = (int)(isset($_POST['device_id']) ? $_POST['device_id'] : 0);
-    if ($name === '' || strlen($name) > 100 || !preg_match('//u', $name) || $deviceId < 1) api_clients_reply(false, 'Enter a client name and select a device.', null, 400);
-    $check = $db->prepare('SELECT id FROM devices WHERE id=? AND is_active=1');
-    if (!$check) api_clients_reply(false, 'Could not validate the selected device.', null, 500);
-    $check->bind_param('i', $deviceId); $check->execute(); $device = $check->get_result()->fetch_assoc(); $check->close();
-    if (!$device) api_clients_reply(false, 'Selected device is unavailable.', null, 400);
-    try { $credentials = api_client_create($db, $deviceId, $name); }
+    $organization = trim((string)(isset($_POST['organization_name']) ? $_POST['organization_name'] : ''));
+    $buildingIds = api_clients_building_ids(isset($_POST['building_ids']) ? $_POST['building_ids'] : array());
+    if ($name === '' || strlen($name) > 100 || !preg_match('//u', $name) || $organization === '' || strlen($organization) > 150 || !$buildingIds) api_clients_reply(false, 'Enter a client name and organisation, and select at least one permitted building.', null, 400);
+    try { $credentials = api_external_client_create($db, $name, $organization, $buildingIds); }
     catch (Throwable $e) { error_log('API client creation failed.'); api_clients_reply(false, 'Could not create API client.', null, 500); }
     api_clients_reply(true, 'API client created.', $credentials, 201);
+}
+
+if ($action === 'set_buildings') {
+    $buildingIds = api_clients_building_ids(isset($_POST['building_ids']) ? $_POST['building_ids'] : array());
+    $exists=$db->prepare('SELECT id FROM api_clients WHERE id=?');$exists->bind_param('i',$id);$exists->execute();$found=(bool)$exists->get_result()->fetch_assoc();$exists->close();
+    if(!$found)api_clients_reply(false,'API client not found.',null,404);
+    $db->begin_transaction();$del=$db->prepare('DELETE FROM api_client_buildings WHERE api_client_id=?');
+    if(!$del){$db->rollback();api_clients_reply(false,'Could not update building access.',null,500);}
+    $del->bind_param('i',$id);$ok=$del->execute();$del->close();
+    $grant=$db->prepare('INSERT INTO api_client_buildings (api_client_id,building_id) SELECT ?,id FROM buildings WHERE id=? AND is_active=1');
+    if(!$grant)$ok=false;
+    if($ok){foreach($buildingIds as $buildingId){$grant->bind_param('ii',$id,$buildingId);if(!$grant->execute()||$grant->affected_rows!==1){$ok=false;break;}}}
+    if($grant)$grant->close();
+    if(!$ok){$db->rollback();api_clients_reply(false,'Could not update building access. Verify each selected building is active.',null,400);}
+    $db->commit();api_clients_reply(true,'Building access updated.');
 }
 
 if ($id < 1) api_clients_reply(false, 'Invalid API client.', null, 400);

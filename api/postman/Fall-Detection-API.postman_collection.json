@@ -1,14 +1,47 @@
 {
-  "info": {"name":"Fall Detection API v1","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
-  "variable": [{"key":"base_url","value":"http://localhost/falldetection/api/v1"},{"key":"client_id","value":""},{"key":"client_secret","value":""},{"key":"token","value":""},{"key":"event_uuid","value":"8c6dc8bc-5fc5-4c79-a31c-4f817e59dd46"}],
+  "info": {
+    "name": "Fall Detection External Integration API v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Consumer API for authorized external integrations. New endpoints retrieve platform data; legacy device ingestion remains available separately."
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost/falldetection/api/v1" },
+    { "key": "client_id", "value": "" },
+    { "key": "client_secret", "value": "" },
+    { "key": "token", "value": "" },
+    { "key": "building_id", "value": "1" },
+    { "key": "floor_id", "value": "1" },
+    { "key": "room_id", "value": "1" },
+    { "key": "after_id", "value": "0" },
+    { "key": "event_uuid", "value": "" }
+  ],
   "item": [
-    {"name":"Get token","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/auth/token","body":{"mode":"raw","raw":"{\"client_id\":\"{{client_id}}\",\"client_secret\":\"{{client_secret}}\"}","options":{"raw":{"language":"json"}}}}},
-    {"name":"Submit steps","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/steps","body":{"mode":"raw","raw":"{\"recorded_at\":\"2026-12-27T22:30:00+08:00\",\"step_count\":1250}","options":{"raw":{"language":"json"}}}}},
-    {"name":"Submit fall","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/falls","body":{"mode":"raw","raw":"{\"event_uuid\":\"{{event_uuid}}\",\"detected_at\":\"2026-12-27T22:30:00+08:00\",\"confidence\":0.95}","options":{"raw":{"language":"json"}}}}},
-    {"name":"Reset fall","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/falls/reset","body":{"mode":"raw","raw":"{\"event_uuid\":\"{{event_uuid}}\",\"reset_reason\":\"manually_confirmed\"}","options":{"raw":{"language":"json"}}}}},
-    {"name":"Submit activity and point cloud","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{token}}"},{"key":"Content-Type","value":"application/json"}],"url":"{{base_url}}/activities","body":{"mode":"raw","raw":"{\"recorded_at\":\"2026-12-27T22:30:00+08:00\",\"activity\":\"walking\",\"point_cloud\":{\"points\":[{\"x\":0.1,\"y\":1.2,\"z\":0.3}]}}","options":{"raw":{"language":"json"}}}}},
-    {"name":"Get my device","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{base_url}}/devices/me"}},
-    {"name":"Get device status","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{base_url}}/devices/status"}},
-    {"name":"Get notifications","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{token}}"}],"url":"{{base_url}}/notifications"}}
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Get access token",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/auth/token",
+            "body": { "mode": "raw", "raw": "{\"client_id\":\"{{client_id}}\",\"client_secret\":\"{{client_secret}}\"}", "options": { "raw": { "language": "json" } } }
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 200) { pm.collectionVariables.set('token', pm.response.json().data.access_token); }"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Retrieve platform data",
+      "item": [
+        { "name": "Buildings", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{base_url}}/buildings?page=1&per_page=50" } },
+        { "name": "Floors", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{base_url}}/floors?building_id={{building_id}}&page=1&per_page=50" } },
+        { "name": "Rooms", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{base_url}}/rooms?building_id={{building_id}}&floor_id={{floor_id}}&page=1&per_page=50" } },
+        { "name": "Steps", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{base_url}}/steps?room_id={{room_id}}&date_from=2026-12-01&date_to=2026-12-27&page=1&per_page=50" } },
+        { "name": "Falls", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{base_url}}/falls?building_id={{building_id}}&date_from=2026-12-01&date_to=2026-12-27&page=1&per_page=50" } },
+        { "name": "Fall events (poll with cursor)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{base_url}}/events?after_id={{after_id}}&limit=100" } },
+        { "name": "Reset fall alarm", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }, { "key": "Content-Type", "value": "application/json" }], "url": "{{base_url}}/falls/{{event_uuid}}/reset", "body": { "mode": "raw", "raw": "{\"reset_reason\":\"Incident handled by external monitoring team\",\"external_reference\":\"INC-2026-001\"}", "options": { "raw": { "language": "json" } } } } }
+      ]
+    }
   ]
 }

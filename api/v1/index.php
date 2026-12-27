@@ -1,6 +1,14 @@
 <?php
 require_once __DIR__ . '/services/Api.php';
 require_once __DIR__ . '/middleware/authenticate.php';
+require_once __DIR__ . '/controllers/BuildingsController.php';
+require_once __DIR__ . '/controllers/AuthController.php';
+require_once __DIR__ . '/controllers/FloorsController.php';
+require_once __DIR__ . '/controllers/RoomsController.php';
+require_once __DIR__ . '/controllers/StepsController.php';
+require_once __DIR__ . '/controllers/FallsController.php';
+require_once __DIR__ . '/controllers/FallResetController.php';
+require_once __DIR__ . '/controllers/NotificationController.php';
 date_default_timezone_set(API_TIMEZONE);
 $path = parse_url(isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/', PHP_URL_PATH);
 $path = preg_replace('#^.*?/api/v1#', '', $path);
@@ -8,26 +16,28 @@ $path = '/' . trim($path, '/');
 $method = strtoupper(isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : 'GET');
 $db = null;
 
+if ($method === 'GET' && in_array($path, array('/buildings','/floors','/rooms','/steps','/falls','/events'), true)) {
+    $client = api_authenticate();
+    if ($path === '/buildings') api_buildings_index($client);
+    if ($path === '/floors') api_floors_index($client);
+    if ($path === '/rooms') api_rooms_index($client);
+    if ($path === '/steps') api_steps_index($client);
+    if ($path === '/falls') api_falls_index($client);
+    if ($path === '/events') api_notifications_index($client);
+}
+
+if (preg_match('#^/falls/([0-9a-f-]{36})/reset$#i', $path, $resetMatch)) {
+    $client = api_authenticate();
+    api_fall_reset($client, $resetMatch[1]);
+}
+
 if ($path === '/auth/token') {
-    api_require_method('POST'); $body = api_json();
-    $cid = isset($body['client_id']) ? trim((string)$body['client_id']) : '';
-    $secret = isset($body['client_secret']) ? (string)$body['client_secret'] : '';
-    if ($cid === '' || $secret === '') api_reply(422, false, 'client_id and client_secret are required.', null, 'VALIDATION_ERROR');
-    $db = api_db();
-    $stmt = $db->prepare("SELECT id, client_secret_hash FROM api_clients WHERE client_id=? AND status='active' LIMIT 1");
-    $stmt->bind_param('s', $cid); $stmt->execute(); $client = $stmt->get_result()->fetch_assoc(); $stmt->close();
-    if (!$client || !password_verify($secret, $client['client_secret_hash'])) api_reply(401, false, 'Invalid client credentials.', null, 'INVALID_CLIENT');
-    $token = bin2hex(random_bytes(32)); $hash = hash('sha256', $token);
-    $stmt = $db->prepare('INSERT INTO api_access_tokens (api_client_id,token_hash,expires_at) VALUES (?,?,DATE_ADD(NOW(), INTERVAL 3600 SECOND))');
-    $stmt->bind_param('is', $client['id'], $hash);
-    if (!$stmt->execute()) api_reply(500, false, 'Could not create access token.', null, 'INTERNAL_ERROR');
-    $stmt->close();
-    $touch = $db->prepare('UPDATE api_clients SET last_used_at=NOW() WHERE id=?'); $touch->bind_param('i', $client['id']); $touch->execute(); $touch->close();
-    api_reply(200, true, 'Access token created.', array('access_token'=>$token,'token_type'=>'Bearer','expires_in'=>API_TOKEN_TTL));
+    api_auth_token();
 }
 
 if ($path === '/devices/me' || $path === '/devices/status') {
     api_require_method('GET'); $client=api_authenticate();
+    api_require_device_scope($client);
     if ($path === '/devices/me') api_reply(200,true,'Device loaded.',array('device_id'=>(int)$client['device_id'],'device_name'=>$client['device_name']));
     $stmt=api_db()->prepare('SELECT (SELECT MAX(`Date`) FROM step WHERE Device=?) AS last_step, (SELECT MAX(`Date`) FROM fall WHERE Device=?) AS last_fall, (SELECT MAX(`Date`) FROM pointCloud WHERE Device=?) AS last_point_cloud');
     $stmt->bind_param('sss',$client['device_name'],$client['device_name'],$client['device_name']); $stmt->execute(); $status=$stmt->get_result()->fetch_assoc(); $stmt->close();
@@ -37,14 +47,14 @@ if ($path === '/devices/me' || $path === '/devices/status') {
 
 $client = api_authenticate();
 if ($path === '/steps') {
-    api_require_method('POST'); $body=api_json(); $count=isset($body['step_count'])?$body['step_count']:null; $date=api_datetime(isset($body['recorded_at'])?$body['recorded_at']:null);
+    api_require_method('POST'); api_require_device_scope($client); $body=api_json(); $count=isset($body['step_count'])?$body['step_count']:null; $date=api_datetime(isset($body['recorded_at'])?$body['recorded_at']:null);
     if (!is_int($count) || $count<0 || $count>2147483647 || !$date) api_reply(422,false,'step_count must be a nonnegative integer and recorded_at a valid timestamp.',null,'VALIDATION_ERROR');
     $stmt=api_db()->prepare('INSERT INTO `step` (`Date`,`step`,`Device`) VALUES (?,?,?)'); $stmt->bind_param('sis',$date,$count,$client['device_name']);
     if(!$stmt->execute()) api_reply(500,false,'Could not record steps.',null,'INTERNAL_ERROR'); $id=$stmt->insert_id; $stmt->close();
     api_reply(201,true,'Steps recorded successfully.',array('id'=>(int)$id));
 }
 if ($path === '/falls') {
-    api_require_method('POST'); $body=api_json(); $uuid=isset($body['event_uuid'])?trim((string)$body['event_uuid']):''; $date=api_datetime(isset($body['detected_at'])?$body['detected_at']:null);
+    api_require_method('POST'); api_require_device_scope($client); $body=api_json(); $uuid=isset($body['event_uuid'])?trim((string)$body['event_uuid']):''; $date=api_datetime(isset($body['detected_at'])?$body['detected_at']:null);
     if(!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i',$uuid)||!$date) api_reply(422,false,'A valid event_uuid and detected_at are required.',null,'VALIDATION_ERROR');
     $db=api_db(); $db->begin_transaction();
     try {
@@ -58,7 +68,7 @@ if ($path === '/falls') {
     } catch(Throwable $e){$db->rollback();error_log('API fall insert: '.$e->getMessage());api_reply(500,false,'Could not record fall event.',null,'INTERNAL_ERROR');}
 }
 if ($path === '/falls/reset') {
-    api_require_method('POST'); $body=api_json(); $uuid=isset($body['event_uuid'])?trim((string)$body['event_uuid']):''; $reason=isset($body['reset_reason'])?trim((string)$body['reset_reason']):'';
+    api_require_method('POST'); api_require_device_scope($client); $body=api_json(); $uuid=isset($body['event_uuid'])?trim((string)$body['event_uuid']):''; $reason=isset($body['reset_reason'])?trim((string)$body['reset_reason']):'';
     if(!preg_match('/^[0-9a-f-]{36}$/i',$uuid)||strlen($reason)>255) api_reply(422,false,'A valid event_uuid and reset_reason (maximum 255 characters) are required.',null,'VALIDATION_ERROR');
     $db=api_db(); $stmt=$db->prepare('SELECT id,device_name,status FROM fall_alarms WHERE event_uuid=? LIMIT 1'); $stmt->bind_param('s',$uuid); $stmt->execute(); $alarm=$stmt->get_result()->fetch_assoc(); $stmt->close();
     if(!$alarm) api_reply(404,false,'Fall alarm not found.',null,'NOT_FOUND');
@@ -69,7 +79,7 @@ if ($path === '/falls/reset') {
     if(!$stmt->execute()) api_reply(500,false,'Could not reset alarm.',null,'INTERNAL_ERROR'); $stmt->close(); api_reply(200,true,'Alarm reset successfully.',array('event_uuid'=>$uuid,'status'=>'reset'));
 }
 if ($path === '/activities') {
-    api_require_method('POST'); $body=api_json(); $date=api_datetime(isset($body['recorded_at'])?$body['recorded_at']:null); $activity=isset($body['activity'])?trim((string)$body['activity']):'';
+    api_require_method('POST'); api_require_device_scope($client); $body=api_json(); $date=api_datetime(isset($body['recorded_at'])?$body['recorded_at']:null); $activity=isset($body['activity'])?trim((string)$body['activity']):'';
     if(!$date || strlen($activity)>100 || ($activity!=='' && !preg_match('//u',$activity))) api_reply(422,false,'recorded_at and a valid activity label (maximum 100 characters) are required.',null,'VALIDATION_ERROR');
     $points=array(); if(isset($body['point_cloud'])) { if(!is_array($body['point_cloud']) || !isset($body['point_cloud']['points']) || !is_array($body['point_cloud']['points'])) api_reply(422,false,'point_cloud.points must be an array.',null,'VALIDATION_ERROR'); $points=$body['point_cloud']['points']; }
     if(count($points)>10000) api_reply(413,false,'A request may contain at most 10,000 points.',null,'PAYLOAD_TOO_LARGE');
@@ -82,7 +92,7 @@ if ($path === '/activities') {
     } catch(Throwable $e){$db->rollback();error_log('API activity insert: '.$e->getMessage());api_reply(500,false,'Could not record activity.',null,'INTERNAL_ERROR');}
 }
 if ($path === '/notifications') {
-    api_require_method('GET'); $stmt=api_db()->prepare("SELECT event_uuid,device_name AS device_id,detected_at,status FROM fall_alarms WHERE device_name=? AND status IN ('pending','failed') ORDER BY detected_at DESC LIMIT 100");
+    api_require_method('GET'); api_require_device_scope($client); $stmt=api_db()->prepare("SELECT event_uuid,device_name AS device_id,detected_at,status FROM fall_alarms WHERE device_name=? AND status IN ('pending','failed') ORDER BY detected_at DESC LIMIT 100");
     $stmt->bind_param('s',$client['device_name']);$stmt->execute();$result=$stmt->get_result();$rows=array();while($row=$result->fetch_assoc())$rows[]=$row;$stmt->close();api_reply(200,true,'Notifications loaded.',array('notifications'=>$rows));
 }
 api_reply(404,false,'Endpoint not found.',null,'NOT_FOUND');
