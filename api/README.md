@@ -51,6 +51,8 @@ All list endpoints return `success`, `message`, a `data` array, and root-level `
 | `GET /steps` | Existing raw rows in `step`; optional `building_id`, `floor_id`, `room_id`, numeric `device_id`, `device_name`, `date_from`, `date_to`, `page`, `per_page` |
 | `GET /falls` | Existing `fall` rows with matching alarm info; same scope/date filters plus `status` and `event_uuid` |
 
+Master-data responses provide explicit identifier and display fields while keeping the existing concise aliases (`id`/`name`) for compatibility. Room records include `room_id`, `room_name`, and `room_no`; floor and room records also include their parent IDs and names. Step, fall, and event records include `building_id`/`building_name`, `floor_id`/`floor_name`/`floor_number`, and `room_id`/`room_name`/`room_no`. The API's `room_no` maps to the database's `room_number` column; `room_number` is also included in JSON responses.
+
 Step rows are returned as stored (`step_count` per source row); the API does not alter the dashboard’s aggregation/calculation. Records without a device-room assignment matching their recorded timestamp cannot be attributed to a building and are not exposed through the scoped steps/falls API. Falls preserve the UUID/status from the matching `fall_alarms` row; when no matching alarm exists, `event_uuid` is null and status is `unknown`.
 
 Example:

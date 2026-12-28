@@ -146,6 +146,8 @@ Authorization: Bearer YOUR_ACCESS_TOKEN
 ```
 
 Returns buildings available to the authenticated client.
+Each row includes `id` and `building_id` (same identifier), plus `name` and
+`building_name` (same display name).
 
 ## 6. Retrieve floors
 
@@ -166,6 +168,9 @@ Example:
 GET /floors?building_id=1&page=1&per_page=50
 Authorization: Bearer YOUR_ACCESS_TOKEN
 ```
+
+Each row includes `id`/`floor_id`, `building_id`, `floor_name`/`name`,
+`floor_number`, and `building_name`.
 
 ## 7. Retrieve rooms
 
@@ -188,23 +193,25 @@ GET /rooms?building_id=1&floor_id=1&page=1&per_page=50
 Authorization: Bearer YOUR_ACCESS_TOKEN
 ```
 
+Each row includes `id`/`room_id`, `building_id`, `building_name`, `floor_id`,
+`floor_name`, `floor_number`, `room_name`/`name`, and `room_no` (also returned
+as the schema-compatible `room_number`).
+
 ## 8. Retrieve steps
 
 **Method:** `GET`\
 **Path:** `/steps`
 
-The integration collection demonstrates `room_id`, `date_from`,
-`date_to`, `page`, and `per_page`. Other filters below are part of the
-intended integration design and must be confirmed against the deployed
-route before relying on them.
+The endpoint supports `room_id`, `date_from`, `date_to`, `page`, and
+`per_page`, as well as the location and device filters below.
 
   Parameter       Required   Description
   --------------- ---------- ---------------------------------------
-  `building_id`   No         Filter by building, if implemented
-  `floor_id`      No         Filter by floor, if implemented
+  `building_id`   No         Filter by building
+  `floor_id`      No         Filter by floor
   `room_id`       No         Filter by room
-  `device_id`     No         Filter by device, if implemented
-  `device_name`   No         Filter by device name, if implemented
+  `device_id`     No         Filter by numeric device ID
+  `device_name`   No         Filter by device name
   `date_from`     No         Start date
   `date_to`       No         End date
   `page`          No         Page number
@@ -219,13 +226,16 @@ Authorization: Bearer YOUR_ACCESS_TOKEN
 
 This is a read endpoint. External systems retrieve existing step
 records; they do not submit step data through it.
+Each record includes `device_id` (numeric), `device_name`, `building_id`,
+`building_name`, `floor_id`, `floor_name`, `floor_number`, `room_id`,
+`room_name`, `room_no` (and `room_number`), `recorded_at`, and `step_count`.
 
 ## 9. Retrieve fall records
 
 **Method:** `GET`\
 **Path:** `/falls`
 
-Intended filters:
+Supported filters:
 
   Parameter       Required   Description
   --------------- ---------- ---------------------------
@@ -249,7 +259,9 @@ Authorization: Bearer YOUR_ACCESS_TOKEN
 ```
 
 Use the original event UUID when referring to a fall event in later
-requests. Confirm supported filters against the deployed route.
+requests. Each record includes `device_id` (numeric), `device_name`, the
+building/floor/room identifiers and names, `room_no` (and `room_number`),
+`detected_at`, `event_uuid`, and `alarm_status`.
 
 ## 10. Retrieve new fall events
 
