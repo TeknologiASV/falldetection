@@ -9,8 +9,9 @@ A PHP and MariaDB/MySQL web application for viewing fall-detection data and sens
 - Point-cloud visualization and replay by sensor and date/time range.
 - PHP endpoints for authentication, profile updates, analytics, and point-cloud data.
 - `trigger_alarm.php` accepts an existing `fall_alarms.event_uuid` and manages processing status in PHP.
+- External Integration API v1 for authorized partners to read buildings, floors, rooms, step records, and falls, poll fall events, and reset authorized alarms.
 
-The MVP uses `sadmin`, `admin`, and `user` roles. Only SAdmin/Admin see User Management; only SAdmin sees Room and Sensor Management.
+The application uses `sadmin`, `admin`, and `user` roles. Only SAdmin/Admin see User Management; only SAdmin sees Room and Sensor Management and can manage external API clients and their building access.
 
 Management screens live in the web root (`user_management.php`, `room_management.php`, and `sensor_management.php`). Their JSON/action handlers live under `php/`. The screens use DataTables and jQuery Validation; delete actions deactivate records and support restoring them.
 
@@ -32,6 +33,8 @@ The dashboard frontend and plugins are included in the repository. The `Dockerfi
 6. Import [`database/mvp_migration.sql`](database/mvp_migration.sql) after reviewing its role mapping and confirming the existing `users` columns.
 7. Sign in as `sadmin` and change the generated initial password after first login.
 
+To enable the external API, apply the API migrations described in [api/README.md](api/README.md) after the MVP migration. The external integration migration adds client-to-building access grants and the durable event outbox. Review and back up the target database before applying these one-time migrations. Existing API clients are preserved; clients without an assigned building receive no inferred building access.
+
 The application expects `users.id`, `name`, `username`, `password`, and `salt`. Legacy SHA-512-plus-salt hashes are upgraded to `password_hash()` format after successful login. Existing deployments should verify their account schema and password data before making database changes.
 
 ## Database
@@ -52,6 +55,12 @@ The dump does not contain `users`, role or permission tables, or building/room s
 
 The repository currently has no notification provider integration. Therefore, a pending event is marked `failed` with a missing-provider reason; the endpoint never claims it was sent. Connect the existing notification provider before using this endpoint for live notifications. See the [fall alarm API guide](docs/FALL_ALARM_API.md) for curl examples and response details.
 
+## External Integration API
+
+The platform acts as the data provider. SAdmin provisions each external company in **API Management → API Clients**, assigns one or more permitted buildings, and shares the generated Client ID and one-time Client Secret with that partner. Clients authenticate at `POST /api/v1/auth/token` and use the bearer token to retrieve authorized buildings, floors, rooms, steps, and falls. They can poll `GET /api/v1/events` with a saved cursor to receive/recover fall-detected and fall-reset events, then reset an authorized alarm with `POST /api/v1/falls/{event_uuid}/reset`.
+
+Event delivery currently uses authenticated polling; this repository does not include a WebSocket server. See [api/README.md](api/README.md) for deployment/migration steps, access-scope rules, request examples, supported filters, legacy device API compatibility, and the polling limitations. [api/API_DOCUMENTATION.md](api/API_DOCUMENTATION.md) is the partner-facing endpoint guide, and the [Postman collection](api/postman/Fall-Detection-API.postman_collection.json) contains example requests. Runtime database and hosting tests remain necessary before publishing the production integration details.
+
 ## Security and deployment status
 
 The MVP adds user administration, buildings/floors/rooms, device assignment history, and a room dashboard. `database/mvp_migration.sql` supplies the required tables and active flags for the management pages. Delete actions use the `is_active` flag; records are retained. The migration has not been run here because the local MySQL socket is unavailable. The previously source-embedded database credential must be rotated with the provider; changing PHP alone does not invalidate it. Use HTTPS in production. The application supports PHP 7.2 or newer; SameSite session-cookie protection is enabled on PHP 7.3 or newer.
@@ -70,5 +79,6 @@ The MVP adds user administration, buildings/floors/rooms, device assignment hist
 - [MVP test report](docs/MVP_TEST_REPORT.md) — checks and database-dependent work not yet verified.
 - [Fall alarm API guide](docs/FALL_ALARM_API.md) — endpoint contract, curl examples, and notification-provider status.
 - [Fall alarm implementation report](docs/FALL_ALARM_IMPLEMENTATION_REPORT.md) — processing flow and verification limits.
+- [External API test report](docs/EXTERNAL_API_TEST_REPORT.md) — code checks completed and database/WebSocket scenarios not run.
 
 Other pages under `docs/` are AdminLTE template reference documentation.
