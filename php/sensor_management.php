@@ -1,5 +1,5 @@
 <?php
-require_once 'auth.php'; auth_require_role('sadmin'); require_once 'db_connect.php'; require_once 'monitoring_helpers.php';
+require_once 'auth.php'; auth_require_roles(array('sadmin', 'admin')); require_once 'db_connect.php'; require_once 'monitoring_helpers.php';
 function sensor_api_reply($status,$message,$code,$data=null){http_response_code($code);header('Content-Type: application/json; charset=utf-8');echo json_encode(array('status'=>$status,'message'=>$message,'data'=>$data));exit;}
 if($_SERVER['REQUEST_METHOD']==='GET'){
     $data=array('rooms'=>array(),'sensors'=>array());$rs=$db->query('SELECT r.id,r.room_name,r.room_number,f.floor_name,b.building_name FROM rooms r JOIN floors f ON f.id=r.floor_id JOIN buildings b ON b.id=f.building_id WHERE r.is_active=1 AND f.is_active=1 AND b.is_active=1 ORDER BY b.building_name,f.floor_number,r.room_name');while($rs&&$row=$rs->fetch_assoc())$data['rooms'][]=$row;

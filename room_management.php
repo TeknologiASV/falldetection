@@ -1,4 +1,4 @@
-<?php require_once 'php/auth.php'; auth_require_role('sadmin'); ?>
+<?php require_once 'php/auth.php'; auth_require_roles(array('sadmin', 'admin')); ?>
 <section class="content-header"><div class="container-fluid"><h1>Building, Floor &amp; Room Management</h1></div></section>
 <section class="content">
 <?php foreach(array('buildings'=>'Buildings','floors'=>'Floors','rooms'=>'Rooms') as $key=>$label): ?><div class="card"><div class="card-header"><h3 class="card-title"><?=$label?></h3><button class="btn btn-warning btn-sm float-right room-add" data-type="<?=$key?>"><i class="fas fa-plus"></i> Add <?=$key==='buildings'?'Building':($key==='floors'?'Floor':'Room')?></button></div><div class="card-body table-responsive"><table id="<?=$key?>Table" class="table table-striped table-bordered"><thead><tr><?php if($key==='buildings'): ?><th>Name</th><th>Description</th><?php elseif($key==='floors'): ?><th>Building</th><th>Floor</th><th>Number</th><?php else: ?><th>Building</th><th>Floor</th><th>Room</th><th>Number</th><?php endif; ?><th>Status</th><th>Actions</th></tr></thead></table></div></div><?php endforeach; ?>

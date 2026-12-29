@@ -1,5 +1,5 @@
 <?php
-require_once 'auth.php'; auth_require_role('sadmin'); require_once 'db_connect.php';
+require_once 'auth.php'; auth_require_roles(array('sadmin', 'admin')); require_once 'db_connect.php';
 function room_api_reply($status,$message,$code,$data=null){http_response_code($code);header('Content-Type: application/json; charset=utf-8');echo json_encode(array('status'=>$status,'message'=>$message,'data'=>$data));exit;}
 if($_SERVER['REQUEST_METHOD']==='GET'){
     $data=array();

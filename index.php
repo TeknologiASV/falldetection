@@ -96,13 +96,15 @@ $csrfToken = auth_csrf_token();
             </a>
           </li>
           <?php endif; ?>
-          <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'sadmin'): ?>
+          <?php if (isset($_SESSION['role']) && in_array($_SESSION['role'], array('sadmin', 'admin'), true)): ?>
           <li class="nav-item has-treeview">
             <a href="#" class="nav-link" style="color: black;"><i class="nav-icon fas fa-plug"></i><p>API Management<i class="fas fa-angle-left right"></i></p></a>
             <ul class="nav nav-treeview" style="display: none;">
               <li class="nav-item"><a href="#api-clients" data-file="api_clients.php" class="nav-link link" style="color: black;"><i class="nav-icon fas fa-key"></i><p>API Clients</p></a></li>
             </ul>
           </li>
+          <?php endif; ?>
+          <?php if (isset($_SESSION['role']) && in_array($_SESSION['role'], array('sadmin', 'admin'), true)): ?>
           <li class="nav-item">
             <a href="#rooms" data-file="room_management.php" class="nav-link link" style="color: black;">
               <i class="nav-icon fas fa-door-open"></i>
