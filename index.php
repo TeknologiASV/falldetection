@@ -96,7 +96,7 @@ $csrfToken = auth_csrf_token();
             </a>
           </li>
           <?php endif; ?>
-          <?php if (isset($_SESSION['role']) && in_array($_SESSION['role'], array('sadmin', 'admin'), true)): ?>
+          <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'sadmin'): ?>
           <li class="nav-item has-treeview">
             <a href="#" class="nav-link" style="color: black;"><i class="nav-icon fas fa-plug"></i><p>API Management<i class="fas fa-angle-left right"></i></p></a>
             <ul class="nav nav-treeview" style="display: none;">
